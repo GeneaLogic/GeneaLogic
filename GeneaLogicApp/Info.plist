@@ -5,12 +5,18 @@
 	<!-- Partial Info.plist: only the keys that can't be expressed as
 	     INFOPLIST_KEY_* build settings. GENERATE_INFOPLIST_FILE stays YES, so
 	     Xcode merges the standard generated keys (CFBundleName, version, …) on
-	     top of this. See ARCHITECTURE.md §7. -->
+	     top of this. See ARCHITECTURE.md §7.
+
+	     The document icon is named twice, on the document type and on the exported
+	     type: each works alone on macOS 27, and the floor (26) is untested. It is a
+	     flat .icns, rendered by scripts/render-document-icon.swift (slice 88). -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
 			<string>GeneaLogic Archive</string>
+			<key>CFBundleTypeIconFile</key>
+			<string>DocumentIcon</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSHandlerRank</key>
@@ -28,6 +34,8 @@
 			<string>app.genealogic.archive</string>
 			<key>UTTypeDescription</key>
 			<string>GeneaLogic Archive</string>
+			<key>UTTypeIconFile</key>
+			<string>DocumentIcon</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>com.apple.package</string>
