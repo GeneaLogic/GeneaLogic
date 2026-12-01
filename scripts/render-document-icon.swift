@@ -10,6 +10,10 @@
 // flat .icns because macOS draws a document type's icon file as given: Icon Composer's
 // variants, and `UTTypeIcons`' badge and background, don't reach document icons
 // (measured in slice 88). Run from the repository root.
+//
+// The tree mark in both SVGs is a copy of AppIcon.icon/Assets/genealogic-logo.svg. If
+// the app icon's mark changes, copy it into both SVGs before re-running this, or the
+// document icon keeps the old mark.
 
 import AppKit
 
@@ -42,25 +46,40 @@ func png(_ image: NSImage, pixels: Int) -> Data {
     return rep.representation(using: .png, properties: [:])!
 }
 
-let iconset = FileManager.default.temporaryDirectory
-    .appendingPathComponent("DocumentIcon-\(UUID().uuidString).iconset", isDirectory: true)
-try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
-defer { try? FileManager.default.removeItem(at: iconset) }
+/// Writes the iconset to a temporary folder and packs it into `output`. Returns
+/// iconutil's exit status. The temporary folder goes on every path out, including a
+/// thrown write error or an iconutil failure, which a top-level `defer` would skip.
+func render() throws -> Int32 {
+    let iconset = FileManager.default.temporaryDirectory
+        .appendingPathComponent("DocumentIcon-\(UUID().uuidString).iconset", isDirectory: true)
+    try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: iconset) }
 
-// The full stack is mush below 64 px, so those sizes get the small drawing.
-for points in [16, 32, 128, 256, 512] {
-    for scale in [1, 2] {
-        let pixels = points * scale
-        let name = scale == 1 ? "icon_\(points)x\(points).png" : "icon_\(points)x\(points)@2x.png"
-        try png(pixels < 64 ? small : full, pixels: pixels)
-            .write(to: iconset.appendingPathComponent(name))
+    // The full stack is mush below 64 px, so those sizes get the small drawing.
+    for points in [16, 32, 128, 256, 512] {
+        for scale in [1, 2] {
+            let pixels = points * scale
+            let name =
+                scale == 1 ? "icon_\(points)x\(points).png" : "icon_\(points)x\(points)@2x.png"
+            try png(pixels < 64 ? small : full, pixels: pixels)
+                .write(to: iconset.appendingPathComponent(name))
+        }
     }
+
+    let iconutil = Process()
+    iconutil.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
+    iconutil.arguments = ["-c", "icns", iconset.path, "-o", output.path]
+    try iconutil.run()
+    iconutil.waitUntilExit()
+    return iconutil.terminationStatus
 }
 
-let iconutil = Process()
-iconutil.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
-iconutil.arguments = ["-c", "icns", iconset.path, "-o", output.path]
-try iconutil.run()
-iconutil.waitUntilExit()
-guard iconutil.terminationStatus == 0 else { exit(iconutil.terminationStatus) }
+let status: Int32
+do {
+    status = try render()
+} catch {
+    FileHandle.standardError.write(Data("\(error)\n".utf8))
+    exit(1)
+}
+guard status == 0 else { exit(status) }
 print("wrote \(output.path)")

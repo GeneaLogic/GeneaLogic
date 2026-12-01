@@ -47,7 +47,7 @@ Hand-test with an archive under home.
    `render-sample-pages.swift`: macOS only, output committed, run only when the art
    changes, so a stranger's build needs no extra step. The tree mark is copied into the
    SVG from `AppIcon.icon`'s `genealogic-logo.svg`, so it can drift from the app icon
-   if the mark changes; the script's header says so.
+   if the mark changes; the script's header and the SVGs say so.
 3. **The composition** *(agreed 2026-11-30, after one round of notes)*. In front is a
    dark-green page with a folded corner, the app icon's gradient, carrying the mark in
    its own mint and copper. Behind it, fanned: a vital-record certificate (cream, a
