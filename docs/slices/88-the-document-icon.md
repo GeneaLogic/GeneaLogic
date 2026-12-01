@@ -88,5 +88,7 @@ and the icon reads on both backgrounds.
   - in Finder, an archive under home shows the icon in icon view at several sizes, in
     list and column view (the small drawing), and in Get Info;
   - the same in dark mode;
-  - File ▸ Open and the welcome window's recents, wherever they show the file's icon;
+  - the Open panel, Apple ▸ Recent Items and the Dock icon's recent list, which take the
+    icon from the system. The welcome window and File ▸ Open Recent draw their own rows
+    (an `archivebox` symbol, or no icon), so they don't change;
   - an archive the CLI creates (`genea init`) gets the icon too.
