@@ -146,7 +146,7 @@ skill, which wraps this.
   and is the user's.
 - **The rigs are in `scripts/`**: `deliver.sh` (two machines, one archive, a
   delivery you step — the sync slices), `make-demo-archive.sh` (the sample archive, a throwaway to
-  hand-test against), `render-sample-pages.swift` (the sample's page images; macOS), `linux-test.sh`, `update-sqlite.sh`, `kill-test.sh` (`kill -9` a `genea` mid-write, then
+  hand-test against), `render-sample-pages.swift` (the sample's page images; macOS), `render-document-icon.swift` (the `.genea` document icon; macOS), `linux-test.sh`, `update-sqlite.sh`, `kill-test.sh` (`kill -9` a `genea` mid-write, then
   check every open — slice 65's out-of-process half), `stage-50c-handtest.sh` (the four
   conflicted-copy shapes 50c's app hand-test starts from), `scrub-check.sh` (no real
   family name in the tree; the denylist is private, outside the repo),

@@ -4565,6 +4565,22 @@ been two slices.
   file's menu is on the chip above them. Quick Look's own Copy copies its selection or
   an empty string, as Finder's does. A trashed artifact's record view is #96.
 
+- **88 — the document icon** (app only; no format change). G14: #44. **Measured first**
+  (macOS 27.2), on throwaway types declared by the real app: `UTTypeIcons`' badge and
+  background are ignored (imageset or `.icns`), and setting either drops the page's text;
+  `UTTypeIconName` draws the app icon whatever it names; only `UTTypeIconText`,
+  `UTTypeIconFile` and `CFBundleTypeIconFile` take effect. So the page can't be restyled,
+  and Icon Composer's variants don't reach document icons. **Decided:** a flat
+  `DocumentIcon.icns`, named by both `UTTypeIconFile` and `CFBundleTypeIconFile` (26 is
+  untested). The stack is a certificate, a clipping and a photograph behind a green page
+  with the tree mark, with a simpler drawing below 64 px. SVG sources are in
+  `GeneaLogicApp/DocumentIcon/`; `scripts/render-document-icon.swift` writes the committed
+  `.icns`. **Gotchas:** a package under `/private/tmp` draws as a blank page whatever is
+  declared. Icon services keeps a type's old icon across rebuilds, re-registration and
+  `killall iconservicesagent`, so a fresh type id is how to see a change; for the real
+  type, `killall Dock Finder` clears it (no need for the root-owned store). In the command sandbox,
+  Launch Services lookups and `lsregister` silently do nothing.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

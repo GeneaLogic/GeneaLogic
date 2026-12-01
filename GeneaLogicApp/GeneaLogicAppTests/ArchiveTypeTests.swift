@@ -36,6 +36,20 @@ import UniformTypeIdentifiers
         #expect(documentType["LSItemContentTypes"] as? [String] == [UTType.geneaArchive.identifier])
         #expect(documentType["LSHandlerRank"] as? String == "Owner")
     }
+
+    /// Slice 88 — the archive's own document icon. Both keys name one bundled `.icns`;
+    /// `CFBundleTypeIconSystemGenerated` would put the system's page back over it.
+    @Test func bothTypesNameTheBundledDocumentIcon() throws {
+        let declaration = try #require(
+            try info("UTExportedTypeDeclarations", as: [[String: Any]].self).only)
+        let documentType = try #require(
+            try info("CFBundleDocumentTypes", as: [[String: Any]].self).only)
+
+        let iconName = try #require(declaration["UTTypeIconFile"] as? String)
+        #expect(documentType["CFBundleTypeIconFile"] as? String == iconName)
+        #expect(documentType["CFBundleTypeIconSystemGenerated"] == nil)
+        #expect(Bundle.main.url(forResource: iconName, withExtension: "icns") != nil)
+    }
 }
 
 extension Array {
