@@ -81,11 +81,10 @@ and the icon reads on both backgrounds.
   contains that `.icns`, and `CFBundleTypeIconSystemGenerated` is absent. Like the
   existing tests, it reads the app's own `Info.plist`, never Launch Services.
 - **No engine change**, so `swift test` and Linux run only as the usual guard.
-- **Hand-test** (after a `-DD` build). Icon services caches a type's icon across
-  rebuilds and `killall iconservicesagent`: a fresh probe type with the same two keys
-  drew the new icon while `.genea` still drew the old one. Clear the store first:
-  `sudo rm -rf /Library/Caches/com.apple.iconservices.store`, then `killall Dock Finder`
-  (or log out and in). Then:
+- **Hand-test** (after a `-DD` build). Icon services kept `.genea`'s old icon across
+  rebuilds, re-registration and `killall iconservicesagent`, while a fresh probe type
+  with the same two keys drew the new one. `killall Dock Finder` cleared it, with no
+  need to delete the root-owned icon store. Then:
   - in Finder, an archive under home shows the icon in icon view at several sizes, in
     list and column view (the small drawing), and in Get Info;
   - the same in dark mode;

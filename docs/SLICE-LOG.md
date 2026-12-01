@@ -4577,8 +4577,8 @@ been two slices.
   `GeneaLogicApp/DocumentIcon/`; `scripts/render-document-icon.swift` writes the committed
   `.icns`. **Gotchas:** a package under `/private/tmp` draws as a blank page whatever is
   declared. Icon services keeps a type's old icon across rebuilds, re-registration and
-  `killall iconservicesagent`, so a fresh type id is how to see a change; the real type
-  needs the root-owned `com.apple.iconservices.store` cleared. In the command sandbox,
+  `killall iconservicesagent`, so a fresh type id is how to see a change; for the real
+  type, `killall Dock Finder` clears it (no need for the root-owned store). In the command sandbox,
   Launch Services lookups and `lsregister` silently do nothing.
 
 ## Carryovers and parked work
