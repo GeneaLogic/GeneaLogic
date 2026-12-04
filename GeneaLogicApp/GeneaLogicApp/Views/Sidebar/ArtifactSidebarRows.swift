@@ -7,6 +7,18 @@ import SwiftUI
 /// subtitle of genealogically useful facets (primary date, source tier, media type),
 /// *not* the internal UID — which is developer addressing a researcher doesn't browse
 /// by, and lives de-emphasized in the detail's Identifiers section (UI audit F1).
+/// The identifiers on a sidebar row's title (slice 89). A row's other text can name a
+/// person or a document too (a Review row names both), so the UI tests find a row by the
+/// kind of its title, and a Review row by its lane. Nothing reads them but the tests; VoiceOver doesn't speak them.
+enum SidebarRowTitle {
+    static let artifact = "SidebarRowTitle.artifact"
+    static let person = "SidebarRowTitle.person"
+    static let reviewName = "SidebarRowTitle.reviewName"
+    static let reviewFact = "SidebarRowTitle.reviewFact"
+    static let reviewRelationship = "SidebarRowTitle.reviewRelationship"
+    static let reviewDuplicate = "SidebarRowTitle.reviewDuplicate"
+}
+
 struct ArtifactRow: View {
     let summary: ArtifactSummary
 
@@ -16,6 +28,7 @@ struct ArtifactRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(ArtifactTitle.display(summary.title))
                     .font(.headline)
+                    .accessibilityIdentifier(SidebarRowTitle.artifact)
                     .lineLimit(1)
                 subtitle
                     .font(.subheadline)

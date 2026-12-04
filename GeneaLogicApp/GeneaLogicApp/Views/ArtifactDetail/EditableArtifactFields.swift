@@ -55,6 +55,7 @@ struct EditableArtifactFields: View {
             EditRow("Title") {
                 TextField("Title", text: $title)
                     .labelsHidden()
+                    .accessibilityLabel("Title")
                     .focused($focus, equals: .title)
             }
             EditRow("Media Type") {
@@ -116,11 +117,13 @@ struct EditableArtifactFields: View {
                 TextField("Tags", text: $tagsText, prompt: Text("comma, separated"))
                     .labelsHidden()
                     .focused($focus, equals: .tags)
+                    .accessibilityLabel("Tags")
             }
             EditRow("Language") {
                 TextField("Language", text: $language, prompt: Text("BCP 47, e.g. en"))
                     .labelsHidden()
                     .focused($focus, equals: .language)
+                    .accessibilityLabel("Language")
             }
             EditRow("Original Format") {
                 TextField(
@@ -128,12 +131,14 @@ struct EditableArtifactFields: View {
                 )
                 .labelsHidden()
                 .focused($focus, equals: .originalFormat)
+                .accessibilityLabel("Original Format")
             }
             EditRow("Notes") {
                 TextField("Notes", text: $notes, prompt: Text("free-form"), axis: .vertical)
                     .labelsHidden()
                     .lineLimit(3...8)
                     .focused($focus, equals: .notes)
+                    .accessibilityLabel("Notes")
             }
         }
         .textFieldStyle(.roundedBorder)

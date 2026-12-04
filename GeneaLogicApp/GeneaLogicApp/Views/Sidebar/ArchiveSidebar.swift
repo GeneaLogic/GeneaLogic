@@ -50,11 +50,6 @@ struct ArchiveSidebar: View {
         nonmutating set { windowState.peopleExpanded = newValue }
     }
 
-    /// Whether Artifacts is narrowed to the uncatalogued artifacts. Not persisted: it is a
-    /// working mode for a cataloguing pass, and a filter that survives a relaunch is one
-    /// the user has to remember they left on.
-    @State private var uncataloguedOnly = false
-
     /// The list's own selection, a mirror of `selection.item`. The list drops it when its
     /// row leaves (a search or filter, a collapsed section, Review hiding, a delete), and
     /// `selection` keeps the area's; this puts the highlight back when the row returns.
@@ -73,7 +68,7 @@ struct ArchiveSidebar: View {
         // Filtered once per draw: the rows, the header's count, the Filter menu and the
         // reveal all read the same answer.
         let artifacts = ShownArtifacts(
-            displayed: model.displayedArtifacts, uncataloguedOnly: uncataloguedOnly)
+            displayed: model.displayedArtifacts, uncataloguedOnly: model.uncataloguedOnly)
         let selectedRowShows = selection.item.map { rowShows($0, artifacts: artifacts) } ?? false
         // The Trash, pinned below the list so it stays in view however long the sections
         // run (86's hand-test). Under the list rather than inset into it: an inset drew
@@ -127,7 +122,7 @@ struct ArchiveSidebar: View {
         // state itself is reset. Left set, it would silently re-collapse the list on the
         // next import, with nothing on screen saying why.
         .onChange(of: artifacts.uncataloguedCount) { _, remaining in
-            if remaining == 0 { uncataloguedOnly = false }
+            if remaining == 0 { model.uncataloguedOnly = false }
         }
     }
 
@@ -139,7 +134,12 @@ struct ArchiveSidebar: View {
                 } header: {
                     header(
                         .review, count: reviewCount,
-                        isExpanded: Binding(get: { reviewExpanded }, set: { reviewExpanded = $0 })
+                        isExpanded: Binding(get: { reviewExpanded }, set: { reviewExpanded = $0 }),
+                        actions: [
+                            SidebarHeaderAction(name: "Refresh Review") {
+                                model.perform(.refreshReview, fromSidebar: true)
+                            }
+                        ]
                     ) {
                         Button {
                             model.perform(.refreshReview, fromSidebar: true)
@@ -162,9 +162,7 @@ struct ArchiveSidebar: View {
                     isExpanded: Binding(get: { artifactsExpanded }, set: { artifactsExpanded = $0 })
                 ) {
                     if !model.artifacts.isEmpty {
-                        ArtifactFilterMenu(
-                            uncataloguedOnly: $uncataloguedOnly,
-                            uncataloguedCount: artifacts.uncataloguedCount)
+                        ArtifactFilterMenu()
                         SortMenu()
                     }
                 }
@@ -270,7 +268,7 @@ struct ArchiveSidebar: View {
 
     // MARK: - Artifacts
 
-    private var isFilteringArtifacts: Bool { model.isFiltering || uncataloguedOnly }
+    private var isFilteringArtifacts: Bool { model.isFiltering || model.uncataloguedOnly }
 
     @ViewBuilder
     private func artifactRows(_ shown: ShownArtifacts) -> some View {
@@ -457,9 +455,12 @@ struct ArchiveSidebar: View {
     /// controls, its count and its disclosure button.
     private func header(
         _ section: SidebarSection, count: String, isExpanded: Binding<Bool>,
+        actions: [SidebarHeaderAction] = [],
         @ViewBuilder controls: () -> some View
     ) -> some View {
-        SidebarSectionHeader(title: section.title, count: count, isExpanded: isExpanded) {
+        SidebarSectionHeader(
+            title: section.title, count: count, isExpanded: isExpanded, actions: actions
+        ) {
             controls()
         }
         .id(SidebarRowID.header(section))
@@ -546,6 +547,13 @@ private struct ShownArtifacts {
     }
 }
 
+/// A header button's verb, for VoiceOver's Actions menu (slice 89).
+private struct SidebarHeaderAction: Identifiable {
+    let name: String
+    let perform: () -> Void
+    var id: String { name }
+}
+
 /// A section header with its own disclosure button, rather than `Section(isExpanded:)`'s
 /// (slice 84's hand-test).
 ///
@@ -558,6 +566,8 @@ private struct SidebarSectionHeader<Controls: View>: View {
     let title: String
     let count: String
     @Binding var isExpanded: Bool
+    /// The header's buttons, again as accessibility actions (see `body`).
+    let actions: [SidebarHeaderAction]
     @ViewBuilder let controls: Controls
 
     @State private var isHovering = false
@@ -570,7 +580,6 @@ private struct SidebarSectionHeader<Controls: View>: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint(isExpanded ? "Collapses the section" : "Expands the section")
             controls
             Button(action: toggle) {
                 Text(count)
@@ -589,9 +598,25 @@ private struct SidebarSectionHeader<Controls: View>: View {
             // Hidden, not removed: the space stays, so nothing beside it moves.
             .opacity(isHovering || !isExpanded ? 1 : 0)
             .help(isExpanded ? "Hide \(title)" : "Show \(title)")
-            .accessibilityLabel(isExpanded ? "Hide \(title)" : "Show \(title)")
         }
         .onHover { isHovering = $0 }
+        // **One element, with the header's verbs as its actions** (slice 89). A list's
+        // section header reaches accessibility as one element whatever it asks for: its
+        // buttons and menus were dropped, so Review's read as text, and Artifacts' as one
+        // "Artifacts" menu with no action. Pressed, it shows or hides its section; its
+        // other verbs are named actions, and Filter and Sort are in the View menu.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(isExpanded ? count : "\(count), collapsed")
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint(isExpanded ? "Collapses the section" : "Expands the section")
+        .accessibilityAction { toggle() }
+        .accessibilityAction(named: isExpanded ? "Hide \(title)" : "Show \(title)", toggle)
+        .accessibilityActions {
+            ForEach(actions) { action in
+                Button(action.name, action: action.perform)
+            }
+        }
     }
 
     private func toggle() {

@@ -12,6 +12,7 @@ struct PersonRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(summary.displayName ?? "Unnamed person")
                 .font(.headline)
+                .accessibilityIdentifier(SidebarRowTitle.person)
                 .lineLimit(1)
             Text(summary.browseSubtitle)
                 .font(.subheadline)

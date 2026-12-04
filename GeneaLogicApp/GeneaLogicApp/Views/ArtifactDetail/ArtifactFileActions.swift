@@ -22,7 +22,11 @@ struct ArtifactFileActions {
             let copy = model.temporaryCopy(
                 of: entry.uid, in: artifactID, originalName: entry.originalName)
         else { return }
-        openWindow(value: FilePreviewRequest(url: copy, title: entry.originalName))
+        let artifactTitle = model.summary(of: artifactID).map { ArtifactTitle.display($0.title) }
+        openWindow(
+            value: FilePreviewRequest(
+                url: copy, title: entry.originalName,
+                artifactTitle: artifactTitle ?? entry.originalName))
     }
 
     /// Opens a session-temp copy of `entry` in the user's default app for that type.

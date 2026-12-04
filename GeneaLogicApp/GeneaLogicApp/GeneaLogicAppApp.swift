@@ -119,6 +119,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWindow.allowsAutomaticWindowTabbing = false
 
         DispatchQueue.main.async { ArchiveOpenCoordinator.shared.launchDidFinish() }
+        if UITestLaunch.isActive { openUITestSample() }
+    }
+
+    /// The UI tests' launch opens a fresh sample (slice 89, `UITestLaunch`). The welcome
+    /// window shows while it builds, and closes when it opens, as after a click on
+    /// *Explore a Sample Archive*.
+    private func openUITestSample() {
+        Task {
+            do {
+                let sample = try await Task.detached {
+                    try SampleArchiveLauncher.prepare(at: UITestLaunch.freshSampleLocation())
+                }.value
+                ArchiveAccessStore.shared.acquire(sample)
+                ArchiveOpenCoordinator.shared.open(sample)
+            } catch {
+                fatalError("The UI tests' sample could not be built: \(error)")
+            }
+        }
     }
 
     /// Finder, the Dock menu and Apple ▸ Recent Items. Here rather than in `onOpenURL`,

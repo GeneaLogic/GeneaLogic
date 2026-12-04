@@ -173,6 +173,7 @@ struct AssertionEditorSheet: View {
                         prompt: Text("e.g. birth, marriage, created")
                     )
                     .labelsHidden()
+                    .accessibilityLabel("Event Type")
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     LabeledField("Date") {
@@ -181,11 +182,13 @@ struct AssertionEditorSheet: View {
                             prompt: Text("e.g. 1920, 1920-05-12, about 1920, 1900/1905")
                         )
                         .labelsHidden()
+                        .accessibilityLabel("Date")
                     }
                     EDTFDateGloss(dateText: dateText)
                 }
                 LabeledField("Place") {
                     TextField("Place", text: $eventPlace, prompt: Text("optional")).labelsHidden()
+                        .accessibilityLabel("Place")
                 }
             }
         case .place:
@@ -193,6 +196,7 @@ struct AssertionEditorSheet: View {
                 LabeledField("Place") {
                     TextField("Place", text: $placeText, prompt: Text("place name as recorded"))
                         .labelsHidden()
+                        .accessibilityLabel("Place")
                 }
             }
         }

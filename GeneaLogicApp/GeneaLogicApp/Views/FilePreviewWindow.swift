@@ -11,6 +11,8 @@ import SwiftUI
 struct FilePreviewRequest: Codable, Hashable {
     let url: URL
     let title: String
+    /// The artifact's title, which an image is read as (slice 89).
+    let artifactTitle: String
 }
 
 /// Content of a popped-out preview window: a full-window Quick Look of the temp
@@ -21,7 +23,7 @@ struct FilePreviewWindow: View {
     var body: some View {
         Group {
             if let request {
-                FilePreviewContent(url: request.url)
+                FilePreviewContent(url: request.url, name: request.artifactTitle)
                     .navigationTitle(request.title)
             } else {
                 ContentUnavailableView(

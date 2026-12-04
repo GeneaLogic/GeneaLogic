@@ -17,6 +17,18 @@ extension ArchiveModel {
         sorted(isFiltering ? filterResults : artifacts)
     }
 
+    /// The artifacts with no `sourceAuthorityTier` — uncatalogued, not broken — among the
+    /// search's results: what Filter's Uncatalogued Only would show.
+    var uncataloguedCount: Int {
+        displayedArtifacts.count { $0.sourceAuthorityTier == nil }
+    }
+
+    /// Whether Filter has anything to offer: tags to choose, uncatalogued artifacts, or a
+    /// filter to clear.
+    var canFilterArtifacts: Bool {
+        !tagFacets.isEmpty || uncataloguedCount > 0 || uncataloguedOnly
+    }
+
     /// How the browse list can be ordered (sidebar Sort menu, UI audit F7). Each
     /// case sorts a field already on `ArtifactSummary`, so sorting is client-side —
     /// no engine query.

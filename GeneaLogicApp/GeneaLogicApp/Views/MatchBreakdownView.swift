@@ -65,7 +65,7 @@ struct SourceWeightsRow: View {
             }
         }
         .font(.caption2.monospacedDigit())
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(.secondary)
     }
 
     private var authority: some View {
@@ -144,7 +144,7 @@ private struct DimensionRow: View {
                 // what dragged the score down* — and it dragged nothing.
                 Text("not scored")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .fixedSize()
                     .help(
                         "A stated relation whose names disagree is reported but never "
@@ -155,7 +155,7 @@ private struct DimensionRow: View {
             // Never `0`: the record didn't say, which is not the same as saying no.
             Text("not assessed")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .fixedSize()
                 .help("This record states nothing the matcher could compare here.")
         }

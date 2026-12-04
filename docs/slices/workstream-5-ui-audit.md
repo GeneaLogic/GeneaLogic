@@ -197,7 +197,8 @@ Each is specced in `docs/slices/` before it is built.
 | **86** — a visible trash | G7 | `0.1` |
 | **87** — copy and Quick Look | G6, G16 | `0.1` |
 | **88** — the document icon | G14 | `0.1` |
-| **89** — accessibility | G18, from the user's hand-test | `0.1` |
+| **89** — the automated accessibility audit | G18: Apple's audit, kept as a guard | `0.1` |
+| **89b** — keyboard and VoiceOver | G18, from the user's hand-test | `0.1` |
 
 **Why this order.** The small ones are independent and quick. Commands come before the
 toolbar and the switcher, because toolbar items read the same command source. The

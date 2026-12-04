@@ -11,36 +11,11 @@ import SwiftUI
 /// all, leaving the search alone.
 struct ArtifactFilterMenu: View {
     @Environment(ArchiveModel.self) private var model
-    @Binding var uncataloguedOnly: Bool
-    /// The uncatalogued artifacts among the search's results.
-    let uncataloguedCount: Int
 
     var body: some View {
-        let facets = model.tagFacets
-        let isActive = !model.selectedTags.isEmpty || uncataloguedOnly
+        let isActive = !model.selectedTags.isEmpty || model.uncataloguedOnly
         Menu {
-            if uncataloguedCount > 0 || uncataloguedOnly {
-                Toggle(isOn: $uncataloguedOnly) {
-                    Text("Uncatalogued Only  (\(uncataloguedCount))")
-                }
-                .help("Artifacts whose source has not been characterised yet.")
-            }
-            if !facets.isEmpty {
-                Section("Tags") {
-                    ForEach(facets) { facet in
-                        Toggle(isOn: binding(for: facet.key)) {
-                            Text("\(facet.display)  (\(facet.count))")
-                        }
-                    }
-                }
-            }
-            if isActive {
-                Divider()
-                Button("Clear Filters") {
-                    uncataloguedOnly = false
-                    model.clearTagFilter()
-                }
-            }
+            ArtifactFilterItems(model: model)
         } label: {
             Image(
                 systemName: isActive
@@ -51,9 +26,44 @@ struct ArtifactFilterMenu: View {
         .buttonStyle(.borderless)
         .menuIndicator(.hidden)
         .fixedSize()
-        .disabled(facets.isEmpty && uncataloguedCount == 0 && !uncataloguedOnly)
+        .disabled(!model.canFilterArtifacts)
         .help("Filter artifacts")
         .accessibilityLabel("Filter")
+    }
+}
+
+/// Filter's choices, shared by the header's menu and View ▸ Filter (slice 89), as
+/// `SortPickers` is by Sort's: so the filter has one definition. The menu bar's copy is
+/// how VoiceOver and the keyboard reach it, since a sidebar section header reaches
+/// accessibility as one element and its menus are lost.
+struct ArtifactFilterItems: View {
+    @Bindable var model: ArchiveModel
+
+    var body: some View {
+        let facets = model.tagFacets
+        let uncataloguedCount = model.uncataloguedCount
+        if uncataloguedCount > 0 || model.uncataloguedOnly {
+            Toggle(isOn: $model.uncataloguedOnly) {
+                Text("Uncatalogued Only  (\(uncataloguedCount))")
+            }
+            .help("Artifacts whose source has not been characterised yet.")
+        }
+        if !facets.isEmpty {
+            Section("Tags") {
+                ForEach(facets) { facet in
+                    Toggle(isOn: binding(for: facet.key)) {
+                        Text("\(facet.display)  (\(facet.count))")
+                    }
+                }
+            }
+        }
+        if !model.selectedTags.isEmpty || model.uncataloguedOnly {
+            Divider()
+            Button("Clear Filters") {
+                model.uncataloguedOnly = false
+                model.clearTagFilter()
+            }
+        }
     }
 
     /// A two-way binding over one tag's membership in the selection, so a `Toggle` can

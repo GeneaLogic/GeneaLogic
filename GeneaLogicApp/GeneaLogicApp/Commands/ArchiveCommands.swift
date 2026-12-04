@@ -73,7 +73,7 @@ struct ArchiveCommands: Commands {
     // MARK: - View menu (tabs, inspector toggle, sort)
 
     /// The four tabs on ⌘1–⌘4 (G2) above the standard **View** menu's Show Sidebar, then
-    /// the inspector toggle and Sort By after it.
+    /// the inspector toggle, Sort By and Filter after it.
     private var viewMenuAdditions: some Commands {
         Group {
             CommandGroup(before: .sidebar) {
@@ -93,6 +93,13 @@ struct ArchiveCommands: Commands {
                 // Sort drives the Artifacts browse list only, so gate it to that tab
                 // (the People list sorts independently by name).
                 .disabled(!isArtifactsTab)
+
+                // The header's Filter menu, here too (slice 89): a sidebar section header
+                // reaches accessibility as one element, so its menu was out of reach.
+                Menu("Filter") {
+                    if let activeModel { ArtifactFilterItems(model: activeModel) }
+                }
+                .disabled(!isArtifactsTab || activeModel?.canFilterArtifacts != true)
 
                 // No Tree menu (slice 83, fork 5): a card's verbs act on the card, and
                 // what has a menu-bar subject, the focus and the depths, goes here.
@@ -166,7 +173,7 @@ struct ArchiveCommands: Commands {
         }
     }
 
-    /// Whether an Artifacts-tab command that doesn't need a selection (Sort By) should be
+    /// Whether an Artifacts-tab command that doesn't need a selection (Sort By, Filter) should be
     /// enabled: an archive is open **and** that tab is showing.
     private var isArtifactsTab: Bool {
         activeModel?.archive != nil && activeModel?.activeTab == .artifacts

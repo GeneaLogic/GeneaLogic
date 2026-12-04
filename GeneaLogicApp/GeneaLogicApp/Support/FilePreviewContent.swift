@@ -20,11 +20,14 @@ import UniformTypeIdentifiers
 /// gone here too; this view is unchanged until that is measured.
 struct FilePreviewContent: View {
     let url: URL
+    /// What an image is read as: its artifact's title (slice 89). The audit found the
+    /// scan reached VoiceOver with no name, and judges a file name not human-readable.
+    let name: String
 
     var body: some View {
         switch Self.kind(of: url) {
         case .image:
-            ImagePreview(url: url)
+            ImagePreview(url: url, name: name)
         case .pdf:
             PDFPreview(url: url)
         case .richText:
@@ -56,13 +59,14 @@ struct FilePreviewContent: View {
 /// scan doesn't hitch the UI, then shows it in a zoomable/pannable view.
 private struct ImagePreview: View {
     let url: URL
+    let name: String
     @State private var image: NSImage?
     @State private var failed = false
 
     var body: some View {
         Group {
             if let image {
-                ZoomableImageView(image: image)
+                ZoomableImageView(image: image, name: name)
             } else if failed {
                 ContentUnavailableView(
                     "Couldn't Load Image", systemImage: "photo",
@@ -90,8 +94,11 @@ private struct ImagePreview: View {
 /// its image proportionally (matching the previous `scaledToFit` look), so a window
 /// resize refits automatically while preserving the user's zoom factor. Zoom-out is
 /// clamped at fit (min 1×); zoom-in goes to 16×.
-private struct ZoomableImageView: NSViewRepresentable {
+struct ZoomableImageView: NSViewRepresentable {
+    static let accessibilityIdentifier = "FilePreviewImage"
+
     let image: NSImage
+    let name: String
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSScrollView()
@@ -106,7 +113,12 @@ private struct ZoomableImageView: NSViewRepresentable {
         let imageView = NSImageView()
         imageView.imageScaling = .scaleProportionallyUpOrDown
         imageView.imageAlignment = .alignCenter
+        // The image's own description: the audit reads that, not the view's label.
+        image.accessibilityDescription = name
         imageView.image = image
+        imageView.setAccessibilityLabel(name)
+        // The UI tests' handle on the previewed image (slice 89).
+        imageView.setAccessibilityIdentifier(Self.accessibilityIdentifier)
         imageView.frame = scrollView.contentView.bounds
         // Track the clip view on window resize, so magnification 1 stays fit-to-window.
         imageView.autoresizingMask = [.width, .height]
@@ -116,6 +128,8 @@ private struct ZoomableImageView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let imageView = scrollView.documentView as? NSImageView else { return }
+        image.accessibilityDescription = name
+        imageView.setAccessibilityLabel(name)
         if imageView.image !== image {
             imageView.image = image
             // A new image refits: drop any zoom the previous image was showing at.

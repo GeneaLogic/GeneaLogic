@@ -61,12 +61,14 @@ private struct ReviewRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.recordedName)
                     .font(.body)
+                    .accessibilityIdentifier(SidebarRowTitle.reviewName)
                     .lineLimit(1)
                 HStack(spacing: 4) {
                     Text(item.artifactTitle)
                         .lineLimit(1)
                         .layoutPriority(-1)
                     Text("·")
+                        .accessibilityHidden(true)
                     if let best = item.candidates.first {
                         Text(best.displayName)
                             .lineLimit(1)
@@ -114,6 +116,7 @@ private struct FactReviewRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.displayName)
                     .font(.body)
+                    .accessibilityIdentifier(SidebarRowTitle.reviewFact)
                     .lineLimit(1)
                 Text(
                     item.suggestions.count == 1
@@ -151,6 +154,7 @@ private struct RelationshipReviewRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.claim)
                     .font(.body)
+                    .accessibilityIdentifier(SidebarRowTitle.reviewRelationship)
                     .lineLimit(2)
                 // Title and basis come from **one** citation (`leadCitation`), never from the
                 // archive-wide `isStated` beside an arbitrary title — that pairing named the
@@ -190,6 +194,7 @@ private struct DuplicateReviewRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.firstName)
                     .font(.body)
+                    .accessibilityIdentifier(SidebarRowTitle.reviewDuplicate)
                     .lineLimit(1)
                 HStack(spacing: 4) {
                     Text(item.secondName)

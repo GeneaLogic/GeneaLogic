@@ -43,6 +43,7 @@ struct ReviewDetailView: View {
                     .foregroundStyle(.secondary)
                 Text("·")
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 // Jumping to the document is the point: triage is a judgement about a
                 // record, and the record is one click away rather than transcribed here.
                 // Styled like the Sources rows' jump — see the note in

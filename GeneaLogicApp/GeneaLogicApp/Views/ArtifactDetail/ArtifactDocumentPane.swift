@@ -39,7 +39,7 @@ struct ArtifactDocumentPane: View {
                             artifactID: artifactID, files: files, selectedFileID: $selectedFileID)
                         Divider()
                     }
-                    DocumentPreview(artifactID: artifactID, file: selectedFile)
+                    DocumentPreview(artifactID: artifactID, title: title, file: selectedFile)
                 }
             }
         }
@@ -119,6 +119,8 @@ private struct FileSelectorStrip: View {
 private struct DocumentPreview: View {
     @Environment(ArchiveModel.self) private var model
     let artifactID: ArtifactID
+    /// The artifact's title, which an image is read as.
+    let title: String
     /// The file to preview: `nil` when nothing is selected.
     let file: FileEntry?
 
@@ -129,7 +131,7 @@ private struct DocumentPreview: View {
                 // file is selected, **or this one's bytes are replaced** (#3): Replace keeps
                 // the `uid` and moves the bytes to a new path, and keyed on the `uid` alone
                 // the pane kept drawing the old file until you went away and back.
-                FilePreviewContent(url: url)
+                FilePreviewContent(url: url, name: ArtifactTitle.display(title))
                     .id(PreviewIdentity(file))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contextMenu { FileCommandsMenu(artifactID: artifactID, entry: file) }

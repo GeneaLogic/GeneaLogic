@@ -151,7 +151,7 @@ struct SomebodyNewSheet: View {
             .keyboardShortcut(.defaultAction)
             Text("⌘Z undoes both")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
             Spacer()
             CancelSheetButton()
         }
