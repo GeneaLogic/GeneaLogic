@@ -56,7 +56,8 @@ xcodebuild -project GeneaLogicApp/GeneaLogicApp.xcodeproj -scheme GeneaLogicAppU
   -derivedDataPath ~/Library/Developer/GeneaLogicApp-DD -destination 'platform=macOS' test
 ```
 
-**When the audit fails, fix the issue; don't widen the list.** `KnownAuditIssue` in
+**Run the audit at the hand-off of a slice that changes the UI**, until CI runs it
+(#102). **When it fails, fix the issue; don't widen the list.** `KnownAuditIssue` in
 `GeneaLogicAppUITests/` is a reviewed list of false positives, each with its reason. A
 new entry needs a reason that says why the issue is not the app's to fix.
 

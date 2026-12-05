@@ -57,6 +57,12 @@ order, or whether a label makes sense. That is 89b's work.
    may build different accessibility trees, and the list may need entries for one OS
    only.
 
+   *Outcome (2026-12-04):* the walk ran on the runner but failed, because macOS 26
+   builds a different tree (251 issues). The job came out. Until CI runs it
+   ([#102](https://github.com/GeneaLogic/GeneaLogic/issues/102)), it is run locally at
+   the hand-off of a slice that changes the UI. GitHub has no `macos-27` image yet, so
+   #102 adds one when it ships.
+
 ## What the walk covers
 
 On the fresh sample:
@@ -97,15 +103,13 @@ On the fresh sample:
   staging some is more rig than the row warrants. 89b's hand-walk covers it.
 
 **Handed to 89b**, from what the audit can't judge: that VoiceOver opens a form's
-menu-style pickers (the audit reports them as having no action); the parent/child
-mismatch the audit reports in some sheets without naming an element; and the SF Symbols
-read by their generated names ("Person Cropped In A Circle With A Question Mark Badge")
-where a row's symbol is decorative or means something shorter.
+menu-style pickers (the audit reports them as having no action), and the parent/child
+mismatch the audit reports in some sheets without naming an element. The Review rows'
+symbols, read by their raw names on 26, are named in 89.
 
 ## Verification
 
-- **The new UI test passes** locally (it takes over the screen while it runs), and in
-  CI if fork 4 keeps it there. Each fix is checked by the audit passing where it failed
+- **The new UI test passes** locally (it takes over the screen while it runs). Each fix is checked by the audit passing where it failed
   before.
 - **App unit tests:** the launch mode's defaults suite is cleared at launch, and nothing
   is written to `.standard`.

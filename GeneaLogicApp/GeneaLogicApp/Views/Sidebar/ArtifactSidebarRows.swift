@@ -76,16 +76,27 @@ struct ArtifactRow: View {
 /// **Not tinted on a selected row** while the list has focus: the highlight is the same
 /// accent, and the symbol vanished into it (84's hand-test). There it takes the row's
 /// text colour, as Finder's and Mail's sidebar symbols do.
+///
+/// **Named for what it marks** where it marks something (slice 89): left to the
+/// system, macOS 26 reads a symbol by its raw name ("person.2.fill") and 27 by a long
+/// description of its drawing.
 struct SidebarSymbol: View {
     let name: String
+    /// What VoiceOver reads; `nil` keeps the system's name for the symbol.
+    var label: String? = nil
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
-        Image(systemName: name)
+        let image = Image(systemName: name)
             .foregroundStyle(
                 prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
             )
             .frame(width: 18)
+        if let label {
+            image.accessibilityLabel(label)
+        } else {
+            image
+        }
     }
 }
 

@@ -4598,6 +4598,8 @@ been two slices.
   audit covers every window, on screen or not, so each state judges only its subject;
   on a material (sidebar, toolbar, inspector, `.bar`) contrast follows the wallpaper; an
   element query by index goes stale as the window redraws, so read one snapshot.
+  **The CI trial failed:** the runner is macOS 26, whose tree differs (251 issues,
+  raw SF Symbol names among them); the job came out, and #102 brings it back.
 
 ## Carryovers and parked work
 

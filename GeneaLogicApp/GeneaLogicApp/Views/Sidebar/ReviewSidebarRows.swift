@@ -57,7 +57,7 @@ private struct ReviewRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            SidebarSymbol(name: "person.crop.circle.badge.questionmark")
+            SidebarSymbol(name: "person.crop.circle.badge.questionmark", label: "Unlinked name")
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.recordedName)
                     .font(.body)
@@ -87,6 +87,7 @@ private struct ReviewRow: View {
                         if item.rejectedCount > 0 {
                             Image(systemName: "hand.raised")
                                 .help("\(item.rejectedCount) rejected earlier on this mention")
+                                .accessibilityLabel("\(item.rejectedCount) rejected earlier")
                         }
                     }
                 }
@@ -112,7 +113,7 @@ private struct FactReviewRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            SidebarSymbol(name: "sparkles")
+            SidebarSymbol(name: "sparkles", label: "Suggested facts")
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.displayName)
                     .font(.body)
@@ -150,7 +151,7 @@ private struct RelationshipReviewRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            SidebarSymbol(name: "point.3.connected.trianglepath.dotted")
+            SidebarSymbol(name: "point.3.connected.trianglepath.dotted", label: "Suggested relationship")
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.claim)
                     .font(.body)
@@ -190,7 +191,7 @@ private struct DuplicateReviewRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            SidebarSymbol(name: "person.2.fill")
+            SidebarSymbol(name: "person.2.fill", label: "Possible duplicate")
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.firstName)
                     .font(.body)
@@ -208,6 +209,7 @@ private struct DuplicateReviewRow: View {
                         // apart, so its presence belongs in the row, not only in the pane.
                         Image(systemName: "exclamationmark.triangle")
                             .help("The records disagree on something — see the details")
+                            .accessibilityLabel("The records disagree")
                     }
                 }
                 .font(.caption)
