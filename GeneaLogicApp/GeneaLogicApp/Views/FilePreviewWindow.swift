@@ -11,6 +11,17 @@ import SwiftUI
 struct FilePreviewRequest: Codable, Hashable {
     let url: URL
     let title: String
+    /// The artifact's title, which an image is read as (slice 89). **Not part of the
+    /// window's identity:** the request is `WindowGroup(for:)`'s key, so popping out the
+    /// same file after a rename brings back its window rather than opening a second.
+    let artifactTitle: String
+
+    static func == (a: Self, b: Self) -> Bool { a.url == b.url && a.title == b.title }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(url)
+        hasher.combine(title)
+    }
 }
 
 /// Content of a popped-out preview window: a full-window Quick Look of the temp
@@ -21,7 +32,7 @@ struct FilePreviewWindow: View {
     var body: some View {
         Group {
             if let request {
-                FilePreviewContent(url: request.url)
+                FilePreviewContent(url: request.url, name: request.artifactTitle)
                     .navigationTitle(request.title)
             } else {
                 ContentUnavailableView(

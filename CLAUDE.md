@@ -49,7 +49,17 @@ scripts/linux-test.sh test GeneaLogicCLI    # CLI
 # skips GeneaLogicAppTests. Swap `test` → `build` only for a pure compile check.
 xcodebuild -project GeneaLogicApp/GeneaLogicApp.xcodeproj -scheme GeneaLogicApp \
   -derivedDataPath ~/Library/Developer/GeneaLogicApp-DD -destination 'platform=macOS' test
+
+# The accessibility audit (slice 89): a UI test that drives the app, so it takes over
+# the screen for several minutes and quits a running GeneaLogic first. Its own scheme.
+xcodebuild -project GeneaLogicApp/GeneaLogicApp.xcodeproj -scheme GeneaLogicAppUITests \
+  -derivedDataPath ~/Library/Developer/GeneaLogicApp-DD -destination 'platform=macOS' test
 ```
+
+**Run the audit at the hand-off of a slice that changes the UI**, until CI runs it
+(#102). **When it fails, fix the issue; don't widen the list.** `KnownAuditIssue` in
+`GeneaLogicAppUITests/` is a reviewed list of false positives, each with its reason. A
+new entry needs a reason that says why the issue is not the app's to fix.
 
 **Always pass `-derivedDataPath ~/Library/Developer/GeneaLogicApp-DD` — every time,
 including a throwaway compile check.** A bare `xcodebuild` lands in Xcode's default

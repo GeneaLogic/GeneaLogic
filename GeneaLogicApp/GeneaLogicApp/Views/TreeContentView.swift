@@ -55,6 +55,10 @@ struct TreeContentView: View {
             height: geometry.canvasSize.height,
             alignment: .topLeading
         )
+        // The cards' container, named (slice 89): VoiceOver otherwise entered an unnamed
+        // group to reach them.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Family tree")
     }
 
     // MARK: - Connectors

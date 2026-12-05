@@ -29,7 +29,9 @@ final class ArchiveModel {
     private(set) var archive: Archive?
 
     /// The browse list for the open archive (every artifact, sorted by title).
-    private(set) var artifacts: [ArtifactSummary] = []
+    private(set) var artifacts: [ArtifactSummary] = [] {
+        didSet { releaseUncataloguedFilterIfDone() }
+    }
 
     // MARK: - Stored state, by domain
     //
@@ -48,9 +50,18 @@ final class ArchiveModel {
     /// `ArtifactQuery` applies both facets in one pass, §5.1).
     var selectedTags: Set<String> = []
 
+    /// Whether Artifacts is narrowed to the uncatalogued artifacts. Not persisted: it is a
+    /// working mode for a cataloguing pass, and a filter that survives a relaunch is one
+    /// the user has to remember they left on. On the model, not the sidebar, since slice
+    /// 89 put Filter in the View menu as well as the Artifacts header; released here too
+    /// (`releaseUncataloguedFilterIfDone`), so it is released with no sidebar showing.
+    var uncataloguedOnly = false
+
     /// Results of the active filter (text and/or tags), recomputed by
     /// `applyFilters()`. Only meaningful while `isFiltering`.
-    var filterResults: [ArtifactSummary] = []
+    var filterResults: [ArtifactSummary] = [] {
+        didSet { releaseUncataloguedFilterIfDone() }
+    }
 
     /// The field the browse list is sorted by, driven by the sidebar Sort menu.
     /// In-memory only (not restored across relaunch — same deliberate scoping as

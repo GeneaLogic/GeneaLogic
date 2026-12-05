@@ -59,6 +59,7 @@ struct FactFormFields: View {
                         prompt: Text("as recorded, e.g. Manumission")
                     )
                     .labelsHidden()
+                    .accessibilityLabel("Custom Type")
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -68,12 +69,14 @@ struct FactFormFields: View {
                         prompt: Text("e.g. 1892, about 1892, 1900/1905")
                     )
                     .labelsHidden()
+                    .accessibilityLabel("Date")
                 }
                 EDTFDateGloss(dateText: dateText)
             }
             LabeledField("Place") {
                 TextField("Place", text: $placeText, prompt: Text("optional"))
                     .labelsHidden()
+                    .accessibilityLabel("Place")
             }
             // Value is shown only for types that conventionally carry one (occupation,
             // physical description, a custom type) — for a Birth/Marriage it's noise. But
@@ -87,6 +90,7 @@ struct FactFormFields: View {
                         prompt: Text("optional, e.g. tailor, brown hair")
                     )
                     .labelsHidden()
+                    .accessibilityLabel("Value")
                 }
             }
         }

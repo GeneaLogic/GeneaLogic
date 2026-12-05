@@ -142,6 +142,10 @@ struct TrashView: View {
                         }
                     }
                 }
+                // Named (slice 89): the stack reached accessibility as an element with
+                // no name around the sections.
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Trash")
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
             }
@@ -237,6 +241,10 @@ private struct TrashRow: View {
                 .help(deleteHelp)
         }
         .padding(.vertical, 2)
+        // A named group of its buttons (slice 89): with the context menu, the row was an
+        // element with no name.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
         .contextMenu {
             Button(ArchiveCommand.quickLook.title, action: onQuickLook)
                 .disabled(!canQuickLook)

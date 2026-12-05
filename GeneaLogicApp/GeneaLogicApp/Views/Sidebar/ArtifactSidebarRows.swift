@@ -2,6 +2,19 @@ import GeneaLogicArchive
 import GeneaLogicModel
 import SwiftUI
 
+/// The identifiers on a sidebar row's title (slice 89). A row's other text can name a
+/// person or a document too (a Review row names both), so the UI tests find a row by the
+/// kind of its title, and a Review row by its lane. Nothing reads them but the tests;
+/// VoiceOver doesn't speak them.
+enum SidebarRowTitle {
+    static let artifact = "SidebarRowTitle.artifact"
+    static let person = "SidebarRowTitle.person"
+    static let reviewName = "SidebarRowTitle.reviewName"
+    static let reviewFact = "SidebarRowTitle.reviewFact"
+    static let reviewRelationship = "SidebarRowTitle.reviewRelationship"
+    static let reviewDuplicate = "SidebarRowTitle.reviewDuplicate"
+}
+
 /// An artifact's sidebar row: a thumbnail of its scan, or its media type's symbol (84b),
 /// then the title over a one-line
 /// subtitle of genealogically useful facets (primary date, source tier, media type),
@@ -16,6 +29,7 @@ struct ArtifactRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(ArtifactTitle.display(summary.title))
                     .font(.headline)
+                    .accessibilityIdentifier(SidebarRowTitle.artifact)
                     .lineLimit(1)
                 subtitle
                     .font(.subheadline)
@@ -63,16 +77,27 @@ struct ArtifactRow: View {
 /// **Not tinted on a selected row** while the list has focus: the highlight is the same
 /// accent, and the symbol vanished into it (84's hand-test). There it takes the row's
 /// text colour, as Finder's and Mail's sidebar symbols do.
+///
+/// **Named for what it marks** where it marks something (slice 89): left to the
+/// system, macOS 26 reads a symbol by its raw name ("person.2.fill") and 27 by a long
+/// description of its drawing.
 struct SidebarSymbol: View {
     let name: String
+    /// What VoiceOver reads; `nil` keeps the system's name for the symbol.
+    var label: String? = nil
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
-        Image(systemName: name)
+        let image = Image(systemName: name)
             .foregroundStyle(
                 prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
             )
             .frame(width: 18)
+        if let label {
+            image.accessibilityLabel(label)
+        } else {
+            image
+        }
     }
 }
 

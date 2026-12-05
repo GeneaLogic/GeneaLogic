@@ -24,7 +24,7 @@ struct SortMenu: View {
 }
 
 /// The two inline sort pickers — field then direction — shared by the header's
-/// `SortMenu` and the View ▸ Sort By menu, so the sort UI has a single definition
+/// `SortMenu` and the View ▸ Sort Artifacts By menu, so the sort UI has a single definition
 /// (its labels have been retuned across several slices). Direction labels are
 /// phrased for the currently chosen key.
 struct SortPickers: View {

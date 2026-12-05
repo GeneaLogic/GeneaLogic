@@ -183,6 +183,7 @@ struct PersonMentionEditorSheet: View {
             LabeledField("Name as Recorded") {
                 TextField("Name", text: $name, prompt: Text("name exactly as written"))
                     .labelsHidden()
+                    .accessibilityLabel("Name")
             }
             LabeledField("Role") {
                 Picker("Role", selection: $role) {
@@ -204,16 +205,19 @@ struct PersonMentionEditorSheet: View {
             }
             LabeledField("Age as Recorded") {
                 TextField("Age", text: $age, prompt: Text("optional, e.g. 45")).labelsHidden()
+                    .accessibilityLabel("Age")
             }
             // The name's own language/script — distinct from the document's language,
             // since one record routinely records names in several (slice 44h).
             LabeledField("Name Language") {
                 TextField("Name Language", text: $nameLanguage, prompt: Text("BCP 47, e.g. ru"))
                     .labelsHidden()
+                    .accessibilityLabel("Name Language")
             }
             LabeledField("Name Script") {
                 TextField("Name Script", text: $nameScript, prompt: Text("ISO 15924, e.g. Cyrl"))
                     .labelsHidden()
+                    .accessibilityLabel("Name Script")
             }
         }
     }

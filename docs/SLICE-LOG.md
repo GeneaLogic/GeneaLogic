@@ -4581,6 +4581,31 @@ been two slices.
   type, `killall Dock Finder` clears it (no need for the root-owned store). In the command sandbox,
   Launch Services lookups and `lsregister` silently do nothing.
 
+- **89 — the automated accessibility audit** (app only; no format change). G18, first
+  half: #100 (#45 stays for 89b). `GeneaLogicAppUITests`, its own scheme, walks 26
+  states of a fresh sample and runs `performAccessibilityAudit` in each; an issue fails
+  unless `KnownAuditIssue` lists its kind with a reason. **The launch mode**
+  (`-GeneaLogicUITest`, `UITestLaunch`) is the invariant that makes it safe on a dev
+  Mac: everything `ArchiveBookmarks` stores goes to a throwaway suite, the system's
+  recents hear nothing, the sample is rebuilt in the container's `tmp`. **What it
+  found:** `.tertiary` text everywhere fails contrast (now `.secondary`); a text field
+  shows its title to accessibility only when given `.accessibilityLabel` (23 fields);
+  a list's section header is **one element whatever it asks for**, dropping its
+  buttons, so it now presses to show/hide with Refresh Review as a named action, and
+  **Filter joined the View menu** (its state moved to the model), and both are named
+  for their section (**Sort Artifacts By**, **Filter Artifacts**) and enabled on every
+  area, since the one sidebar shows every section: a bare Sort By named no list. An image is named by
+  `NSImage.accessibilityDescription`, not the view's label, and a file name is "not
+  human-readable", so a preview is read as its artifact's title. **Gotchas:** the
+  audit covers every window, on screen or not, so each state judges only its subject;
+  on a material (sidebar, toolbar, inspector, `.bar`) contrast follows the wallpaper; an
+  element query by index goes stale as the window redraws, so read one snapshot.
+  **The CI trial failed:** the runner is macOS 26, whose tree differs (251 issues,
+  raw SF Symbol names among them); the job came out, and #102 brings it back.
+  **From `/code-review`:** an issue is excused as another state's by membership (not in
+  the subject's snapshot, or wholly off-screen), not by frame, so the subject's own
+  element crossing its edge is judged; the filter is released by the model.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

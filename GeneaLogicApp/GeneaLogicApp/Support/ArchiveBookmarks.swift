@@ -25,7 +25,11 @@ import Foundation
 @MainActor
 @Observable
 final class ArchiveBookmarks {
-    static let shared = ArchiveBookmarks(systemRecents: SharedSystemRecents())
+    /// In the UI tests' launch, a throwaway store (`UITestLaunch`).
+    static let shared =
+        UITestLaunch.isActive
+        ? ArchiveBookmarks(defaults: UITestLaunch.freshDefaults(), systemRecents: NoSystemRecents())
+        : ArchiveBookmarks(systemRecents: SharedSystemRecents())
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let systemRecents: any SystemRecents

@@ -910,6 +910,7 @@ private struct RelativeRowView: View {
                         Text("·")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                         natureMenu
                     }
                 }

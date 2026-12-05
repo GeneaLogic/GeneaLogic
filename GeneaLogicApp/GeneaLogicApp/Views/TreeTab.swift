@@ -277,6 +277,9 @@ struct TreeTab: View {
                             }
                         }
                     }
+                    // Named (slice 89): the stack reached accessibility unnamed.
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("People")
                 }
             }
             .padding(Layout.sheetPadding)

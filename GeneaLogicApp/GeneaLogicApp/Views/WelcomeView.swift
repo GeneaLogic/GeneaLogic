@@ -185,7 +185,7 @@ private struct RecentArchiveRow: View {
                         .lineLimit(1)
                     Text(displayFolder)
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }

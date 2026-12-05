@@ -18,6 +18,6 @@ struct ReviewKeyCaption: View {
     var body: some View {
         Text(text)
             .font(.caption2)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
     }
 }

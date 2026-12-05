@@ -47,8 +47,11 @@ struct PersonSearchField: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             TextField("Search people", text: $text, prompt: Text("Search people"))
                 .textFieldStyle(.plain)
+                // Named outright (slice 89): the audit found the field had no name.
+                .accessibilityLabel("Search people")
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 10)

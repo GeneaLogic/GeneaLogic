@@ -85,14 +85,17 @@ struct PersonEditorSheet: View {
             LabeledField("Given") {
                 TextField("Given", text: $given, prompt: Text("given name(s)"))
                     .labelsHidden()
+                    .accessibilityLabel("Given")
             }
             LabeledField("Surname") {
                 TextField("Surname", text: $surname, prompt: Text("family name"))
                     .labelsHidden()
+                    .accessibilityLabel("Surname")
             }
             LabeledField("Full Name") {
                 TextField("Full Name", text: $fullName, prompt: Text("optional, as written"))
                     .labelsHidden()
+                    .accessibilityLabel("Full Name")
             }
             // A person's names are routinely in different languages/scripts (Chana /
             // Анна / Anna). The tag belongs on the name, not the person — and script is
@@ -100,10 +103,12 @@ struct PersonEditorSheet: View {
             LabeledField("Language") {
                 TextField("Language", text: $language, prompt: Text("BCP 47, e.g. ru"))
                     .labelsHidden()
+                    .accessibilityLabel("Language")
             }
             LabeledField("Script") {
                 TextField("Script", text: $script, prompt: Text("ISO 15924, e.g. Cyrl"))
                     .labelsHidden()
+                    .accessibilityLabel("Script")
             }
         }
     }

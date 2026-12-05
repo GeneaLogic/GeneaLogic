@@ -45,6 +45,7 @@ struct ReviewFactsDetailView: View {
                     .foregroundStyle(.secondary)
                 Text("·")
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 // The person's own page is one click away, for the same reason the names
                 // lane links its document: a judgement about what to record is made against
                 // what is already recorded there.
