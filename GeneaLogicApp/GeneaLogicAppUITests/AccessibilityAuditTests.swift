@@ -255,6 +255,9 @@ final class AccessibilityAuditTests: XCTestCase {
                         height: depth.frame.height + 20))
             }
         }
-        return AuditScene(subject: subject.frame, windows: windows, translucent: translucent)
+        let subjectElements = (try? subject.snapshot()).map(AuditScene.keys(in:)) ?? []
+        return AuditScene(
+            subject: subject.frame, subjectElements: subjectElements, windows: windows,
+            translucent: translucent)
     }
 }

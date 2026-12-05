@@ -65,8 +65,8 @@ struct ArchiveSidebar: View {
     @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
-        // Filtered once per draw: the rows, the header's count, the Filter menu and the
-        // reveal all read the same answer.
+        // Filtered once per draw: the rows, the header's count and the reveal all read the
+        // same answer.
         let artifacts = ShownArtifacts(
             displayed: model.displayedArtifacts, uncataloguedOnly: model.uncataloguedOnly)
         let selectedRowShows = selection.item.map { rowShows($0, artifacts: artifacts) } ?? false
@@ -116,13 +116,6 @@ struct ArchiveSidebar: View {
             Task { @MainActor in
                 if listSelection == nil, selection.item == item { listSelection = item }
             }
-        }
-        // **Release the filter, don't just mask it.** When the debt reaches zero the
-        // menu stops offering the toggle, which is the only way to turn it off — so the
-        // state itself is reset. Left set, it would silently re-collapse the list on the
-        // next import, with nothing on screen saying why.
-        .onChange(of: artifacts.uncataloguedCount) { _, remaining in
-            if remaining == 0 { model.uncataloguedOnly = false }
         }
     }
 
@@ -533,16 +526,12 @@ struct ArchiveSidebar: View {
 private struct ShownArtifacts {
     /// The rows the section shows.
     let visible: [ArtifactSummary]
-    /// The artifacts with no `sourceAuthorityTier` — uncatalogued, not broken — among the
-    /// search's results, so the count is the debt within what the list is showing.
-    let uncataloguedCount: Int
 
-    /// The `uncataloguedCount > 0` guard is the same-frame half of releasing the filter:
-    /// `onChange` resets the state after this render, and without it the list would
-    /// flash empty as the count crossed zero.
+    /// The empty guard is belt and braces: the model releases the filter as the count
+    /// reaches zero (`releaseUncataloguedFilterIfDone`), and the list must not flash empty
+    /// in between.
     init(displayed: [ArtifactSummary], uncataloguedOnly: Bool) {
-        let uncatalogued = displayed.filter { $0.sourceAuthorityTier == nil }
-        uncataloguedCount = uncatalogued.count
+        let uncatalogued = displayed.filter(\.isUncatalogued)
         visible = uncataloguedOnly && !uncatalogued.isEmpty ? uncatalogued : displayed
     }
 }

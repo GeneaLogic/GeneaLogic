@@ -39,14 +39,26 @@ import Testing
         #expect(UserDefaults.standard.stringArray(forKey: "recentArchivePaths") == standardBefore)
     }
 
-    @Test func itsSampleIsBuiltFreshInTheTemporaryFolder() throws {
-        let first = UITestLaunch.freshSampleLocation()
+    /// Under a folder of the test's own: the default is the one a running audit opens
+    /// its sample from.
+    @Test func itsSampleIsBuiltFresh() throws {
+        let base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("genealogic-uitest-sample-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: base) }
+        let first = UITestLaunch.freshSampleLocation(in: base)
         try FileManager.default.createDirectory(at: first, withIntermediateDirectories: true)
 
-        let second = UITestLaunch.freshSampleLocation()
+        let second = UITestLaunch.freshSampleLocation(in: base)
         #expect(second == first)
-        #expect(second.path.hasPrefix(FileManager.default.temporaryDirectory.path))
+        #expect(second.path.hasPrefix(base.path))
         #expect(!FileManager.default.fileExists(atPath: second.path))
+    }
+
+    @Test func onlyYesTurnsTheModeOn() {
+        #expect(UITestLaunch.isActive(in: ["GeneaLogic", "-GeneaLogicUITest", "YES"]))
+        #expect(!UITestLaunch.isActive(in: ["GeneaLogic", "-GeneaLogicUITest", "NO"]))
+        #expect(!UITestLaunch.isActive(in: ["GeneaLogic", "-GeneaLogicUITest"]))
+        #expect(!UITestLaunch.isActive(in: ["GeneaLogic"]))
     }
 
     @Test func anOrdinaryLaunchIsNotTheUITests() {

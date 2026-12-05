@@ -4600,6 +4600,9 @@ been two slices.
   element query by index goes stale as the window redraws, so read one snapshot.
   **The CI trial failed:** the runner is macOS 26, whose tree differs (251 issues,
   raw SF Symbol names among them); the job came out, and #102 brings it back.
+  **From `/code-review`:** an issue is excused as another state's by membership (not in
+  the subject's snapshot, or wholly off-screen), not by frame, so the subject's own
+  element crossing its edge is judged; the filter is released by the model.
 
 ## Carryovers and parked work
 

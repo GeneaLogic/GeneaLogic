@@ -16,7 +16,15 @@ nonisolated enum UITestLaunch {
 
     /// Read from the command line, not the defaults: the argument domain would also
     /// answer for a value someone once wrote to the app's real defaults.
-    static let isActive = CommandLine.arguments.contains(argument)
+    static let isActive = isActive(in: CommandLine.arguments)
+
+    /// Whether `arguments` turn the mode on: the flag followed by `YES`, as a scheme's
+    /// arguments pass a default. `-GeneaLogicUITest NO` leaves it off.
+    static func isActive(in arguments: [String]) -> Bool {
+        guard let index = arguments.firstIndex(of: argument), index + 1 < arguments.count
+        else { return false }
+        return arguments[index + 1] == "YES"
+    }
 
     static let suiteName = "app.genealogic.GeneaLogic.uitest"
 
@@ -27,11 +35,12 @@ nonisolated enum UITestLaunch {
         return defaults
     }
 
-    /// Where the mode's sample is built; emptied first, so each launch audits the sample
-    /// as `SampleArchive` builds it.
-    static func freshSampleLocation() -> URL {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GeneaLogicUITest", isDirectory: true)
+    /// Where the mode's sample is built, under `base` (the container's temporary folder);
+    /// emptied first, so each launch audits the sample as `SampleArchive` builds it.
+    static func freshSampleLocation(
+        in base: URL = FileManager.default.temporaryDirectory
+    ) -> URL {
+        let folder = base.appendingPathComponent("GeneaLogicUITest", isDirectory: true)
         try? FileManager.default.removeItem(at: folder)
         return folder.appendingPathComponent("Sample", isDirectory: true)
             .appendingPathComponent(SampleArchive.fileName, isDirectory: true)

@@ -2,14 +2,10 @@ import GeneaLogicArchive
 import GeneaLogicModel
 import SwiftUI
 
-/// An artifact's sidebar row: a thumbnail of its scan, or its media type's symbol (84b),
-/// then the title over a one-line
-/// subtitle of genealogically useful facets (primary date, source tier, media type),
-/// *not* the internal UID — which is developer addressing a researcher doesn't browse
-/// by, and lives de-emphasized in the detail's Identifiers section (UI audit F1).
 /// The identifiers on a sidebar row's title (slice 89). A row's other text can name a
 /// person or a document too (a Review row names both), so the UI tests find a row by the
-/// kind of its title, and a Review row by its lane. Nothing reads them but the tests; VoiceOver doesn't speak them.
+/// kind of its title, and a Review row by its lane. Nothing reads them but the tests;
+/// VoiceOver doesn't speak them.
 enum SidebarRowTitle {
     static let artifact = "SidebarRowTitle.artifact"
     static let person = "SidebarRowTitle.person"
@@ -19,6 +15,11 @@ enum SidebarRowTitle {
     static let reviewDuplicate = "SidebarRowTitle.reviewDuplicate"
 }
 
+/// An artifact's sidebar row: a thumbnail of its scan, or its media type's symbol (84b),
+/// then the title over a one-line
+/// subtitle of genealogically useful facets (primary date, source tier, media type),
+/// *not* the internal UID — which is developer addressing a researcher doesn't browse
+/// by, and lives de-emphasized in the detail's Identifiers section (UI audit F1).
 struct ArtifactRow: View {
     let summary: ArtifactSummary
 

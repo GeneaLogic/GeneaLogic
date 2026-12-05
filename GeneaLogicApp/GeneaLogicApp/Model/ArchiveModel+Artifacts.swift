@@ -3,6 +3,12 @@ import GeneaLogicArchive
 import GeneaLogicExtract
 import GeneaLogicModel
 
+extension ArtifactSummary {
+    /// No source tier yet: uncatalogued, not broken. The one definition Filter's
+    /// Uncatalogued Only and the sidebar share.
+    var isUncatalogued: Bool { sourceAuthorityTier == nil }
+}
+
 extension ArchiveModel {
     // MARK: - Browsing, sorting and filtering
 
@@ -17,10 +23,19 @@ extension ArchiveModel {
         sorted(isFiltering ? filterResults : artifacts)
     }
 
-    /// The artifacts with no `sourceAuthorityTier` — uncatalogued, not broken — among the
-    /// search's results: what Filter's Uncatalogued Only would show.
+    /// The uncatalogued artifacts among the search's results: what Filter's Uncatalogued
+    /// Only would show. Counted unsorted, since the menu bar reads it on every change.
     var uncataloguedCount: Int {
-        displayedArtifacts.count { $0.sourceAuthorityTier == nil }
+        (isFiltering ? filterResults : artifacts).count(where: \.isUncatalogued)
+    }
+
+    /// **Release the filter, don't just mask it.** When the debt reaches zero the menus
+    /// stop offering the toggle, which is the only way to turn it off, so the state itself
+    /// is reset. Left set, it would silently re-collapse the list on the next import, with
+    /// nothing on screen saying why. Run whenever the artifacts or the search's results
+    /// change.
+    func releaseUncataloguedFilterIfDone() {
+        if uncataloguedOnly, uncataloguedCount == 0 { uncataloguedOnly = false }
     }
 
     /// Whether Filter has anything to offer: tags to choose, uncatalogued artifacts, or a

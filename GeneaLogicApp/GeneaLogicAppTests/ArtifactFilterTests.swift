@@ -57,4 +57,21 @@ import Testing
         model.uncataloguedOnly = true
         #expect(model.canFilterArtifacts)
     }
+
+    /// Released by the model, not the sidebar (89's `/code-review`): with Filter in the
+    /// View menu, the sidebar needn't be on screen when the last one is catalogued.
+    @Test func cataloguingTheLastOneReleasesTheFilter() async throws {
+        let (model, root) = try model([
+            ArtifactDraft(title: "Deed", mediaType: .image, sourceAuthorityTier: .vital),
+            ArtifactDraft(title: "Letter", mediaType: .image),
+        ])
+        defer { AppTestSupport.remove(root) }
+        model.uncataloguedOnly = true
+        let letter = try #require(model.artifacts.first { $0.title == "Letter" })
+        await model.act {
+            model.updateMetadata(of: letter.uid) { $0.sourceAuthorityTier = .vital }
+        }
+        #expect(model.uncataloguedCount == 0)
+        #expect(!model.uncataloguedOnly)
+    }
 }
