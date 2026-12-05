@@ -4592,7 +4592,9 @@ been two slices.
   shows its title to accessibility only when given `.accessibilityLabel` (23 fields);
   a list's section header is **one element whatever it asks for**, dropping its
   buttons, so it now presses to show/hide with Refresh Review as a named action, and
-  **Filter joined the View menu** (its state moved to the model). An image is named by
+  **Filter joined the View menu** (its state moved to the model), and both are named
+  for their section (**Sort Artifacts By**, **Filter Artifacts**) and enabled on every
+  area, since the one sidebar shows every section: a bare Sort By named no list. An image is named by
   `NSImage.accessibilityDescription`, not the view's label, and a file name is "not
   human-readable", so a preview is read as its artifact's title. **Gotchas:** the
   audit covers every window, on screen or not, so each state judges only its subject;

@@ -32,7 +32,7 @@ struct ArtifactFilterMenu: View {
     }
 }
 
-/// Filter's choices, shared by the header's menu and View ▸ Filter (slice 89), as
+/// Filter's choices, shared by the header's menu and View ▸ Filter Artifacts (slice 89), as
 /// `SortPickers` is by Sort's: so the filter has one definition. The menu bar's copy is
 /// how VoiceOver and the keyboard reach it, since a sidebar section header reaches
 /// accessibility as one element and its menus are lost.

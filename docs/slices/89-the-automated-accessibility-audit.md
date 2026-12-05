@@ -91,6 +91,12 @@ On the fresh sample:
   hides its section, with Refresh Review as a named action; and **Filter joins the View
   menu** beside Sort By, so the keyboard reaches it too. The uncatalogued filter moved
   from the sidebar's state to the model for that.
+- **View ▸ Sort By named no list.** With all three sections on screen, a bare "Sort By"
+  could mean any of them, and it was enabled only on the Artifacts area: with a person
+  selected it greyed out, the Artifacts section in view. A sort or filter for People or
+  Review would have made it modal. *Agreed 2026-12-04 (hand-test):* **View ▸ Sort
+  Artifacts By** and **View ▸ Filter Artifacts**, enabled whenever an archive is in
+  front. A section that gains its own gets its own pair; past a few, a submenu each.
 
 ## Out of scope
 
