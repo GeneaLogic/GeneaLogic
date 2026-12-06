@@ -101,6 +101,10 @@ passes but VoiceOver reads badly:
   Nature pop-up, New Person's two fields, and the tree's focus button, which read as a
   bare name.
 - **Every name, fact and event ends in "Remove".** Now "Remove Birth".
+- **Review's reasoning reads cell by cell:** "Name", "Phonetic", "98", "via Daitch
+  Mokotoff", then "72", "confidence". A dimension is one element now, the confidence
+  another, and a candidate card is a group named for its candidate, so its Confirm says
+  whose.
 
 ## Out of scope
 
