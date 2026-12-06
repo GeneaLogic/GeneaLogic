@@ -95,7 +95,7 @@ struct ReviewDuplicateDetailView: View {
                 }
                 .help("A roll-up for ordering the queue. The dimensions below are the evidence.")
                 // One element (slice 89b): VoiceOver read "72", then "confidence".
-                .accessibilityElement(children: .ignore)
+                .accessibilityElement(children: .combine)
                 .accessibilityLabel("Confidence \(item.confidence)")
             }
 
