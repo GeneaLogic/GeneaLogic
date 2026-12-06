@@ -412,3 +412,23 @@ import Testing
         #expect(model.hasScannedDuplicates)
     }
 }
+
+/// Slice 89b — where the selection goes when the selected row is deleted.
+@Suite struct RowAfterDeletingTests {
+    @Test func theNextRowTakesTheSelection() {
+        #expect(rowAfterDeleting("b", before: ["a", "b", "c"], after: ["a", "c"]) == "c")
+    }
+
+    @Test func theLastRowHandsItBack() {
+        #expect(rowAfterDeleting("c", before: ["a", "b", "c"], after: ["a", "b"]) == "b")
+    }
+
+    @Test func aRowThatLeftWithItIsSkipped() {
+        #expect(
+            rowAfterDeleting("b", before: ["a", "b", "c", "d"], after: ["a", "d"]) == "d")
+    }
+
+    @Test func nothingIsLeftToSelect() {
+        #expect(rowAfterDeleting("a", before: ["a"], after: [String]()) == nil)
+    }
+}

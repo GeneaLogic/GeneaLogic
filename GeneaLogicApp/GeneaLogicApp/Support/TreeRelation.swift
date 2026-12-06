@@ -74,16 +74,20 @@ enum TreeRelation: Equatable {
             }
         }
 
-        // The focus's siblings: the other children of a union of its parents. A union
-        // with every one of the focus's parents is full siblings; one with some is half.
-        let focusParents = Set(
-            layout.unions.filter { $0.children.contains(layout.focus) }.flatMap(\.partners))
+        // The focus's siblings: the other children of its parents' unions. Compared by
+        // the parent edges each child has, not by union membership: a parent placed once
+        // and reached again (pedigree collapse) can sit outside the union a child hangs
+        // from. The same parents are full siblings; some of them, half.
+        let parentEdges = layout.unions.flatMap(\.parentEdges)
+        func parents(of child: PersonID) -> Set<PersonID> {
+            Set(parentEdges.filter { $0.child == child }.map(\.parent))
+        }
+        let focusParents = parents(of: layout.focus)
         for union in layout.unions where union.generation == -1 {
-            let shared = Set(union.partners).intersection(focusParents)
-            guard !shared.isEmpty else { continue }
-            let full = shared == focusParents
             for child in union.children where relations[child] == nil {
-                relations[child] = full ? .sibling : .halfSibling
+                let theirs = parents(of: child)
+                guard !theirs.isDisjoint(with: focusParents) else { continue }
+                relations[child] = theirs == focusParents ? .sibling : .halfSibling
             }
         }
 

@@ -83,6 +83,49 @@ import Testing
         }
     }
 
+    // MARK: - Collapse and cycles: a person is placed once however often reached
+
+    @Test func aCousinMarriagesSharedAncestorIsAGrandparent() {
+        let layout = TreeProjection.hourglass(
+            focus: person("me"),
+            relationships: [
+                parent("dad", of: "me"), parent("mum", of: "me"),
+                parent("shared", of: "dad"), parent("shared", of: "mum"),
+                parent("grandmaM", of: "mum"), parent("dad", of: "sis"), parent("mum", of: "sis"),
+            ])
+        #expect(!layout.repeats.isEmpty)
+        let relations = TreeRelation.relations(in: layout)
+        #expect(relations[person("shared")] == .ancestor(generations: 2))
+        #expect(relations[person("grandmaM")] == .ancestor(generations: 2))
+        #expect(relations[person("dad")] == .ancestor(generations: 1))
+        #expect(relations[person("mum")] == .ancestor(generations: 1))
+        #expect(relations[person("sis")] == .sibling)
+    }
+
+    @Test func twoChildrenWhoMarryAreBothChildren() {
+        let layout = TreeProjection.hourglass(
+            focus: person("me"),
+            relationships: [
+                parent("me", of: "sonA"), parent("me", of: "sonB"), couple("sonA", "sonB"),
+            ],
+            ancestorDepth: 0)
+        let relations = TreeRelation.relations(in: layout)
+        #expect(relations[person("sonA")] == .descendant(generations: 1))
+        #expect(relations[person("sonB")] == .descendant(generations: 1))
+    }
+
+    @Test func aCycleInTheDataStillNamesEveryoneOnce() {
+        let layout = TreeProjection.hourglass(
+            focus: person("a"),
+            relationships: [parent("a", of: "b"), parent("b", of: "c"), parent("c", of: "a")],
+            ancestorDepth: 10, descendantDepth: 10)
+        let relations = TreeRelation.relations(in: layout)
+        #expect(relations[person("a")] == .focus)
+        for node in layout.nodes {
+            #expect(relations[node.person] != nil, "\(node.person) has no relation")
+        }
+    }
+
     @Test func theWordsAreTheGenealogistsCount() {
         let name: (PersonID) -> String = { _ in "Ada Roe" }
         #expect(TreeRelation.ancestor(generations: 1).description(name: name) == "parent")

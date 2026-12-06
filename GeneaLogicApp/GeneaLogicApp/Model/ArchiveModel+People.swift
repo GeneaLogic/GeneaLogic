@@ -255,14 +255,19 @@ extension ArchiveModel {
     /// user right-clicked is gone, and leaving the selection on a deleted person shows
     /// "Person Not Found" at the end of a successful operation.
     func mergePersons(_ absorbed: PersonID, into survivor: PersonID) {
+        // A Review merge is announced as its decision (`mergeDuplicate`), with where the
+        // selection went; this one, only from People.
+        let announces = pendingDecisionAnnouncement == nil
         mutate(unopened: "Open an archive before merging.") { archive in
             try archive.mergePersons(absorbed, into: survivor)
         } commit: { [self] decision in
             registerMergeRevert(decision, actionName: "Merge People")
             lastCreatedPerson = survivor
             bumpAndRefresh()
-            Announcement.post(
-                "Merged into \(decision.survivor.displayName ?? "the person kept").")
+            if announces {
+                Announcement.post(
+                    "Merged into \(decision.survivor.displayName ?? "the person kept").")
+            }
             // The absorbed person is gone, so any duplicates row naming them now offers an
             // impossible operation — and every *other* pair's score moved too, since the
             // survivor absorbed a second record's names and facts.

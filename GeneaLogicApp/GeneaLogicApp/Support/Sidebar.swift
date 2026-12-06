@@ -231,3 +231,12 @@ enum ReviewSidebarRow: Identifiable {
         return rows
     }
 }
+
+/// The row that takes the selection when the selected one is deleted (slice 89b): the
+/// next one still listed, else the one before, so ⌫ works down a list as in Mail. `nil`
+/// when nothing is left.
+func rowAfterDeleting<ID: Equatable>(_ removed: ID, before: [ID], after: [ID]) -> ID? {
+    guard let index = before.firstIndex(of: removed) else { return nil }
+    return before[(index + 1)...].first(where: after.contains)
+        ?? before[..<index].last(where: after.contains)
+}

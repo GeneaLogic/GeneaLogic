@@ -4619,7 +4619,10 @@ been two slices.
   a stepper or pop-up whose title is laid out beside it is unnamed, as 89's text fields
   were; a match breakdown's cells are four elements a row. **Gotcha:** the walk shares
   the `-DD` build, so nothing builds while it runs, and `debugDescription` at every state
-  makes it three times slower.
+  makes it three times slower. A view inside a magnified `NSScrollView` reports its
+  unzoomed frame, so a zoom is tested by the canvas's accessibility value. **From
+  `/code-review`:** Return picks no one until you search or press an arrow; a deleted
+  selection moves to the next row, as in Mail.
 
 ## Carryovers and parked work
 

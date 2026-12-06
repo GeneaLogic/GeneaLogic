@@ -106,6 +106,23 @@ passes but VoiceOver reads badly:
   another, and a candidate card is a group named for its candidate, so its Confirm says
   whose.
 
+## From `/code-review`
+
+- **Return before a search picks no one.** The first match is highlighted once you type
+  or press an arrow, not on open: a habitual Return in Resolve… linked whoever sorted
+  first.
+- **Fork 6, the rest:** a deleted selection moves to the next row (else the one before),
+  and the list keeps the focus, as in Mail. A sheet's first field already has focus and
+  closing it gives focus back; both are AppKit's, now pinned by a UI test. A Review
+  decision hands focus on when its row leaves even if none follows, and a duplicate's
+  merge from Review is a decision like the keys'.
+- **⌘= zooms in too**: AppKit matches it to the `+` shortcut. Pinned by a UI test, which
+  reads the zoom from the canvas's accessibility value ("125%"): a card's frame reaches
+  accessibility at its unzoomed size.
+- **A rebuilt canvas doesn't replay the last zoom**, and the Choose Focus list is lazy.
+- **Siblings are told apart by their parent edges**, which survive pedigree collapse;
+  the collapse, a marriage of two children and a cycle are tested.
+
 ## Out of scope
 
 - **Arrow-key navigation between relatives** in the tree (fork 3's alternative).

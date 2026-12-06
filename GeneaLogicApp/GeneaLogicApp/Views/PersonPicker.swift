@@ -36,18 +36,21 @@ struct PersonPickList<Empty: View>: View {
             }
         }
         .onAppear {
-            highlight.follow(ids)
+            highlight.follow(ids, searching: isSearching)
             isSearchFocused = true
         }
-        .onChange(of: ids) { highlight.follow(ids) }
+        .onChange(of: ids) { highlight.follow(ids, searching: isSearching) }
     }
 
     private var ids: [PersonID] { results.map(\.uid) }
 
+    private var isSearching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
+
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
+                // Lazy: an empty search lists everyone, and a real archive has hundreds.
+                LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(results, id: \.uid) { person in
                         PersonPickRow(
                             person: person, actionLabel: actionLabel,
@@ -58,13 +61,14 @@ struct PersonPickList<Empty: View>: View {
                         .id(person.uid)
                     }
                 }
+                // Named (slice 89), on the stack itself: a lazy stack is a container of
+                // its own, and reached accessibility unnamed inside a named scroll view.
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("People")
             }
             .onChange(of: highlight.person) { _, person in
                 if let person { proxy.scrollTo(person) }
             }
-            // Named (slice 89): the stack reached accessibility unnamed.
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("People")
         }
     }
 
@@ -84,24 +88,35 @@ struct PersonPickList<Empty: View>: View {
 /// Which result a person picker has highlighted (slice 89b), kept apart from the view so
 /// its rules are tested: it stays on the same person while the results change around
 /// them, and falls back to the first result when they drop out.
+///
+/// **Nothing is highlighted until you search or press an arrow.** Return then picks no
+/// one: in Resolve… or Add Relationship… a Return out of habit would otherwise link
+/// whoever sorts first (`/code-review`).
 struct PickHighlight: Equatable {
     private(set) var person: PersonID?
+    /// Whether an arrow has been pressed, which highlights a row without a search.
+    private var hasMoved = false
 
-    /// Keeps the highlight on its person if they're still offered, else the first.
-    mutating func follow(_ results: [PersonID]) {
+    /// Keeps the highlight on its person if they're still offered; else the first, once
+    /// a search is typed or an arrow pressed.
+    mutating func follow(_ results: [PersonID], searching: Bool) {
         if let person, results.contains(person) { return }
-        person = results.first
+        person = searching || hasMoved ? results.first : nil
     }
 
-    /// Moves the highlight `offset` rows, stopping at either end.
+    /// Moves the highlight `offset` rows, stopping at either end. With nothing
+    /// highlighted, either arrow highlights the first.
     mutating func move(by offset: Int, in results: [PersonID]) {
+        hasMoved = true
         guard !results.isEmpty else {
             person = nil
             return
         }
-        let current = person.flatMap { results.firstIndex(of: $0) } ?? 0
-        let target = min(max(current + offset, 0), results.count - 1)
-        person = results[target]
+        guard let current = person.flatMap({ results.firstIndex(of: $0) }) else {
+            person = results.first
+            return
+        }
+        person = results[min(max(current + offset, 0), results.count - 1)]
     }
 }
 

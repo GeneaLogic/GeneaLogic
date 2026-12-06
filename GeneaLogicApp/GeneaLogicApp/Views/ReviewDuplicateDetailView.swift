@@ -46,7 +46,7 @@ struct ReviewDuplicateDetailView: View {
             titleVisibility: .visible, presenting: pendingMerge
         ) { merge in
             Button("Merge People") {
-                model.mergePersons(merge.absorbed, into: merge.survivor)
+                model.mergeDuplicate(merge.absorbed, into: merge.survivor)
             }
         } message: { _ in
             Text(MergeWording.explanation)

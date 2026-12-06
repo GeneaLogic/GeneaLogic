@@ -161,17 +161,30 @@ extension ArchiveModel {
     }
 
     /// Tells VoiceOver a Review decision landed, and on Review where the selection goes.
+    ///
+    /// When the decided row was the selected one and has left, the list takes the focus
+    /// whether or not a row follows it: the card or row that had it is gone either way.
     func announce(_ decision: ReviewDecisionAnnouncement) {
-        let next: String? =
-            activeTab == .review
-            ? ReviewTarget.selection(decision.selected, before: decision.before, after: reviewRows)
-                .flatMap { id in
-                    id == decision.selected
-                        ? nil : reviewSidebarRows().first { $0.id == id }?.spokenTitle
-                }
-            : nil
+        guard activeTab == .review, let selected = decision.selected else {
+            Announcement.post(decision.text(next: nil))
+            return
+        }
+        let moved = ReviewTarget.selection(
+            selected, before: decision.before, after: reviewRows)
+        let rowLeft = moved != selected
+        let next = rowLeft ? moved.flatMap { id in
+            reviewSidebarRows().first { $0.id == id }?.spokenTitle
+        } : nil
         Announcement.post(decision.text(next: next))
-        if next != nil { reviewFocusRequests += 1 }
+        if rowLeft { reviewFocusRequests += 1 }
+    }
+
+    /// A Review duplicate's merge, from the pane's Keep buttons or Review ▸ Merge People…:
+    /// a Review decision like the keys', so it waits as they do, is announced with the
+    /// person kept, and hands focus on (89b's `/code-review`).
+    func mergeDuplicate(_ absorbed: PersonID, into survivor: PersonID) {
+        let kept = persons.first { $0.uid == survivor }?.displayName ?? "the person kept"
+        decide("Merged into \(kept)") { mergePersons(absorbed, into: survivor) }
     }
 
     /// ⌘↩ on `target`: the top row's yes. A suggestion that can only be applied (a couple

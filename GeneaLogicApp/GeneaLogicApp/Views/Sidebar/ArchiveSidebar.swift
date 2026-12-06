@@ -113,6 +113,24 @@ struct ArchiveSidebar: View {
                 model.quickLookFollowSelection(nil)
             }
         }
+        // A deleted selection moves to the next row, and the list keeps the focus (slice
+        // 89b): the pane and row that had it are gone. Only a deletion: a row a search or
+        // filter hides still exists, and keeps its selection for when it comes back.
+        .onChange(of: model.displayedArtifacts.map(\.uid)) { before, after in
+            guard case .artifact(let id) = selection.item,
+                !model.artifacts.contains(where: { $0.uid == id })
+            else { return }
+            moveSelection(
+                to: rowAfterDeleting(id, before: before, after: after).map(SidebarItem.artifact))
+        }
+        .onChange(of: model.displayedPersons.map(\.uid)) { before, after in
+            // Not after a merge, which selects the survivor (`lastCreatedPerson`).
+            guard case .person(let id) = selection.item, model.lastCreatedPerson == nil,
+                !model.persons.contains(where: { $0.uid == id })
+            else { return }
+            moveSelection(
+                to: rowAfterDeleting(id, before: before, after: after).map(SidebarItem.person))
+        }
         // Whatever brought the row back, once it is in the list (84's `/code-review`:
         // restoring on a search alone missed the rest).
         .onChange(of: selectedRowShows) { _, shows in
@@ -121,6 +139,11 @@ struct ArchiveSidebar: View {
                 if listSelection == nil, selection.item == item { listSelection = item }
             }
         }
+    }
+
+    private func moveSelection(to item: SidebarItem?) {
+        if let item { selection.select(item) }
+        isListFocused = true
     }
 
     private func list(_ artifacts: ShownArtifacts) -> some View {

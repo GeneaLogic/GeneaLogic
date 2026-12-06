@@ -38,10 +38,25 @@ struct ZoomableCanvas<Content: View>: NSViewRepresentable {
     @ViewBuilder var content: Content
 
     final class Coordinator {
-        var appliedZoom = 0
+        var appliedZoom: Int
+        /// Keeps the zoom's accessibility value current after a pinch.
+        var magnifyObserver: NSObjectProtocol?
+        init(appliedZoom: Int) { self.appliedZoom = appliedZoom }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.magnifyObserver.map(NotificationCenter.default.removeObserver)
+    }
+
+    /// The zoom as VoiceOver reads it, on the scroll area: "125%" (slice 89b). Also what
+    /// a UI test reads, since a card's frame reaches accessibility at its unzoomed size.
+    static func zoomDescription(_ magnification: CGFloat) -> String {
+        "\(Int((magnification * 100).rounded()))%"
+    }
+
+    /// Starts from the request already made: the canvas is rebuilt whenever the tree
+    /// comes back from an empty state, and a request it never saw is not one to replay.
+    func makeCoordinator() -> Coordinator { Coordinator(appliedZoom: zoom.serial) }
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = CenteringScrollView()
@@ -52,6 +67,17 @@ struct ZoomableCanvas<Content: View>: NSViewRepresentable {
         scrollView.minMagnification = minMagnification
         scrollView.maxMagnification = maxMagnification
         scrollView.drawsBackground = false
+        scrollView.setAccessibilityIdentifier("ZoomableCanvas")
+        scrollView.setAccessibilityValue(Self.zoomDescription(scrollView.magnification))
+        context.coordinator.magnifyObserver = NotificationCenter.default.addObserver(
+            forName: NSScrollView.didEndLiveMagnifyNotification, object: scrollView,
+            queue: .main
+        ) { [weak scrollView] _ in
+            MainActor.assumeIsolated {
+                guard let scrollView else { return }
+                scrollView.setAccessibilityValue(Self.zoomDescription(scrollView.magnification))
+            }
+        }
 
         let hosting = NSHostingView(rootView: content)
         hosting.frame = CGRect(origin: .zero, size: contentSize)
@@ -67,11 +93,15 @@ struct ZoomableCanvas<Content: View>: NSViewRepresentable {
         }
         if zoom.serial != context.coordinator.appliedZoom {
             context.coordinator.appliedZoom = zoom.serial
-            let target = zoom.magnification(from: scrollView.magnification)
+            let target = min(
+                max(zoom.magnification(from: scrollView.magnification), minMagnification),
+                maxMagnification)
             let visible = scrollView.contentView.bounds
-            scrollView.animator().setMagnification(
-                min(max(target, minMagnification), maxMagnification),
-                centeredAt: CGPoint(x: visible.midX, y: visible.midY))
+            // Not animated: a second ⌘+ during an animation would step from where the
+            // first had got to, not from where it was going.
+            scrollView.setMagnification(
+                target, centeredAt: CGPoint(x: visible.midX, y: visible.midY))
+            scrollView.setAccessibilityValue(Self.zoomDescription(target))
         }
     }
 }
