@@ -37,6 +37,8 @@ enum ArchiveCommand: Hashable, CaseIterable {
     // card's, with no menu-bar subject.
     case focusHere, moreAncestors, fewerAncestors, moreDescendants, fewerDescendants
     case chooseFocus
+    // The tree's zoom (slice 89b): a pinch had no keyboard equivalent. View's, as Preview's.
+    case zoomIn, zoomOut, actualSize
     // Rows inside panes (slice 83b). No menu-bar item: a pane's rows have no selection
     // for one to act on. Their buttons and context menus draw from here.
     // A mention, in the inspector
@@ -114,7 +116,8 @@ enum ArchiveCommand: Hashable, CaseIterable {
         case .addArtifact, .newPerson, .verifyIntegrity, .showTrash, .emptyTrash, .find,
             .showArtifacts,
             .showPeople, .showTree, .showReview, .toggleInspector, .refreshReview, .moreAncestors,
-            .fewerAncestors, .moreDescendants, .fewerDescendants, .chooseFocus:
+            .fewerAncestors, .moreDescendants, .fewerDescendants, .chooseFocus, .zoomIn, .zoomOut,
+            .actualSize:
             .archive
         case .addEvent, .addPlace, .addMention, .editTranscript, .attachFile, .deleteArtifact,
             .copyArtifact, .quickLook:
@@ -152,7 +155,7 @@ enum ArchiveCommand: Hashable, CaseIterable {
         case .toggleInspector: .artifacts
         case .refreshReview: .review
         case .focusHere, .showInPeople, .moreAncestors, .fewerAncestors, .moreDescendants,
-            .fewerDescendants, .chooseFocus:
+            .fewerDescendants, .chooseFocus, .zoomIn, .zoomOut, .actualSize:
             .tree
         default:
             switch subjectKind {
@@ -219,6 +222,9 @@ enum ArchiveCommand: Hashable, CaseIterable {
         case .moreDescendants: "Show More Descendants"
         case .fewerDescendants: "Show Fewer Descendants"
         case .chooseFocus: "Choose Focus…"
+        case .zoomIn: "Zoom In"
+        case .zoomOut: "Zoom Out"
+        case .actualSize: "Actual Size"
         case .resolveMention: "Resolve…"
         case .showMentionedPerson, .showRelative: "Show in People"
         case .editMention: "Edit Mention…"
@@ -406,6 +412,9 @@ enum ArchiveCommand: Hashable, CaseIterable {
         case .refreshReview: "arrow.clockwise"
         case .moreAncestors, .moreDescendants: "plus"
         case .fewerAncestors, .fewerDescendants: "minus"
+        case .zoomIn: "plus.magnifyingglass"
+        case .zoomOut: "minus.magnifyingglass"
+        case .actualSize: "1.magnifyingglass"
         case .resolveMention: "link"
         case .showMentionedPerson, .showRelative: "person.2"
         case .editMention: "square.and.pencil"
@@ -510,6 +519,10 @@ enum ArchiveCommand: Hashable, CaseIterable {
         case .acceptSuggestion: KeyboardShortcut(.return, modifiers: [.command])
         case .declineSuggestion: KeyboardShortcut(.delete, modifiers: [.command])
         case .refreshReview: KeyboardShortcut("r", modifiers: [.command])
+        // Preview's and Safari's zoom keys.
+        case .zoomIn: KeyboardShortcut("+", modifiers: [.command])
+        case .zoomOut: KeyboardShortcut("-", modifiers: [.command])
+        case .actualSize: KeyboardShortcut("0", modifiers: [.command])
         default: nil
         }
     }
@@ -671,7 +684,7 @@ struct CommandContext: Equatable {
         case .mergeDuplicate: return subject.reviewLane == .duplicate
         case .somebodyNew: return subject.reviewLane?.isName == true
         // Tree has no controls with nobody in it.
-        case .chooseFocus: return personCount > 0
+        case .chooseFocus, .zoomIn, .zoomOut, .actualSize: return personCount > 0
         case .moreAncestors:
             return personCount > 0 && treeDepths.ancestors < TreeDepths.range.upperBound
         case .fewerAncestors:

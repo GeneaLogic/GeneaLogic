@@ -26,6 +26,8 @@ struct WelcomeView: View {
             Image(systemName: "archivebox")
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
+                // Decorative: VoiceOver read its raw symbol name (89b).
+                .accessibilityHidden(true)
 
             Text("GeneaLogic")
                 .font(.largeTitle)
@@ -177,6 +179,8 @@ private struct RecentArchiveRow: View {
             HStack(spacing: 10) {
                 Image(systemName: "archivebox")
                     .foregroundStyle(.secondary)
+                    // Decorative: VoiceOver read its raw symbol name (89b).
+                    .accessibilityHidden(true)
                     .frame(width: 20)
 
                 VStack(alignment: .leading, spacing: 1) {

@@ -134,6 +134,8 @@ private struct SuggestedRelationshipRow: View {
             Image(systemName: "sparkles")
                 .foregroundStyle(.secondary)
                 .imageScale(.small)
+                // Decorative: VoiceOver read its raw symbol name (89b).
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.claim)
                     .font(.caption)

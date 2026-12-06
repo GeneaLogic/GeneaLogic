@@ -705,6 +705,8 @@ private struct PersonRelationshipSuggestionRow: View {
             Image(systemName: "sparkles")
                 .foregroundStyle(.secondary)
                 .imageScale(.small)
+                // Decorative: VoiceOver read its raw symbol name (89b).
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.phrase(from: person))
                     .font(.callout)
@@ -872,6 +874,8 @@ private struct RelativeRowView: View {
             Image(systemName: relative.role.icon)
                 .imageScale(.large)
                 .foregroundStyle(.secondary)
+                // Decorative: VoiceOver read its raw symbol name (89b).
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Button {
@@ -941,6 +945,7 @@ private struct RelativeRowView: View {
                 Text(relative.qualifier?.natureLabel ?? "Unspecified")
                 Image(systemName: "chevron.down")
                     .imageScale(.small)
+                    .accessibilityHidden(true)
             }
             .font(.caption)
             .foregroundStyle(relative.qualifier == nil ? Color.secondary : Color.primary)
@@ -949,6 +954,10 @@ private struct RelativeRowView: View {
         .buttonStyle(.plain)
         .fixedSize()
         .help("The nature of this parent-child link")
+        // Named (slice 89b): VoiceOver read the menu as its value alone, "Unspecified",
+        // and the chevron as a second menu, "Go Down".
+        .accessibilityLabel("Nature")
+        .accessibilityValue(relative.qualifier?.natureLabel ?? "Unspecified")
     }
 }
 
@@ -974,6 +983,8 @@ private struct PersonSourceRow: View {
             Image(systemName: "doc.text")
                 .imageScale(.large)
                 .foregroundStyle(.secondary)
+                // Decorative: VoiceOver read its raw symbol name (89b).
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Button {
                     model.perform(.showSource, on: subject)

@@ -38,7 +38,10 @@ struct AssertionRow: View {
                 rowLabel
                     .textSelection(.enabled)
             }
-            RowRemoveButton(isHovering: isHovering, action: onDelete)
+            // Says which (slice 89b): a pane of rows each ending in "Remove" read as a
+            // list of identical buttons to VoiceOver.
+            RowRemoveButton(
+                isHovering: isHovering, accessibilityLabel: "Remove \(title)", action: onDelete)
         }
         .hoverRowBackground(isHovering: isHovering)
         .onHover { isHovering = $0 }
@@ -49,6 +52,8 @@ struct AssertionRow: View {
             Image(systemName: icon)
                 .imageScale(.large)
                 .foregroundStyle(.secondary)
+                // Decorative: VoiceOver read its raw symbol name (89b).
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .fontWeight(.medium)

@@ -112,6 +112,9 @@ struct ArchiveCommands: Commands {
                 item(.moreDescendants)
                 item(.fewerDescendants)
                 item(.chooseFocus)
+                item(.zoomIn)
+                item(.zoomOut)
+                item(.actualSize)
             }
         }
     }

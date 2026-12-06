@@ -32,7 +32,16 @@ struct ZoomableCanvas<Content: View>: NSViewRepresentable {
     let contentSize: CGSize
     let minMagnification: CGFloat
     let maxMagnification: CGFloat
+    /// A zoom asked for from the keyboard (slice 89b): View ▸ Zoom In, Zoom Out, Actual
+    /// Size. Applied once per `serial`, so a redraw doesn't repeat it.
+    var zoom: ZoomRequest = ZoomRequest(step: .actualSize, serial: 0)
     @ViewBuilder var content: Content
+
+    final class Coordinator {
+        var appliedZoom = 0
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = CenteringScrollView()
@@ -56,6 +65,14 @@ struct ZoomableCanvas<Content: View>: NSViewRepresentable {
         if hosting.frame.size != contentSize {
             hosting.frame = CGRect(origin: .zero, size: contentSize)
         }
+        if zoom.serial != context.coordinator.appliedZoom {
+            context.coordinator.appliedZoom = zoom.serial
+            let target = zoom.magnification(from: scrollView.magnification)
+            let visible = scrollView.contentView.bounds
+            scrollView.animator().setMagnification(
+                min(max(target, minMagnification), maxMagnification),
+                centeredAt: CGPoint(x: visible.midX, y: visible.midY))
+        }
     }
 }
 
@@ -76,6 +93,24 @@ private final class CenteringScrollView: NSScrollView {
         origin.y = size.height < visible.height ? (visible.height - size.height) / 2 : 0
         if document.frame.origin != origin {
             document.setFrameOrigin(origin)
+        }
+    }
+}
+
+/// One keyboard zoom step for a `ZoomableCanvas` (slice 89b).
+struct ZoomRequest: Equatable {
+    enum Step { case `in`, out, actualSize }
+    let step: Step
+    /// Distinguishes two requests for the same step.
+    let serial: Int
+
+    /// The magnification after this step from `current`: a quarter in or out, as
+    /// Preview's keys roughly go, or back to 1.
+    func magnification(from current: CGFloat) -> CGFloat {
+        switch step {
+        case .in: current * 1.25
+        case .out: current / 1.25
+        case .actualSize: 1
         }
     }
 }

@@ -53,8 +53,10 @@ struct CouplePartnerPickerSheet: View {
             HStack(spacing: 8) {
                 TextField("Given name", text: $newGiven)
                     .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Given name")  // Not the placeholder alone (89b).
                 TextField("Surname", text: $newSurname)
                     .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Surname")
                 Button("Create & Use") {
                     onSelect(
                         .new(

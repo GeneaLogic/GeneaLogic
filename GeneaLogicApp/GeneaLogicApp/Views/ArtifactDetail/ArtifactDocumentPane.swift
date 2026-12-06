@@ -166,6 +166,8 @@ private struct FileChip: View {
             HStack(spacing: 6) {
                 Image(systemName: "doc")
                     .foregroundStyle(.secondary)
+                    // Decorative: VoiceOver read its raw symbol name (89b).
+                    .accessibilityHidden(true)
                 Text(entry.originalName)
                     .lineLimit(1)
                     .truncationMode(.middle)

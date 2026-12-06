@@ -150,6 +150,8 @@ private struct EvidenceRow: View {
             Image(systemName: basis == .stated ? "text.quote" : "sparkles")
                 .foregroundStyle(.secondary)
                 .imageScale(.small)
+                // Named (slice 89b): the symbol is the only thing that says which.
+                .accessibilityLabel(basis == .stated ? "Stated in the record" : "Inferred from roles")
             VStack(alignment: .leading, spacing: 2) {
                 Button(action: onOpen) {
                     HStack(spacing: 4) {

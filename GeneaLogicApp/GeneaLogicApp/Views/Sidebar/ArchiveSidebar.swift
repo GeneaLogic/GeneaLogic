@@ -61,6 +61,10 @@ struct ArchiveSidebar: View {
     /// to the accent, as a list's does.
     @FocusState private var isTrashFocused: Bool
 
+    /// Whether the list has the keyboard focus: taken after a Review decision moves the
+    /// selection on (slice 89b), since the row or card that had focus has gone.
+    @FocusState private var isListFocused: Bool
+
     /// Whether the window is the active one: an inactive window's selections are all gray.
     @Environment(\.appearsActive) private var appearsActive
 
@@ -172,6 +176,8 @@ struct ArchiveSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .focused($isListFocused)
+        .onChange(of: model.reviewFocusRequests) { isListFocused = true }
         // ⌘C copies the selected row as a line of text (slice 87, fork 2). Scoped to the
         // list's focus, so a text field's Copy is its own. Not `.copyable`: given nothing
         // to copy (a Review row), it left Edit ▸ Copy live, copying nothing (87's

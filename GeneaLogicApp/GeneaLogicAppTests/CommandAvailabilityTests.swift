@@ -49,7 +49,7 @@ import Testing
         }
         let treeVerbs: Set<ArchiveCommand> = [
             .showInPeople, .moreAncestors, .fewerAncestors, .moreDescendants, .fewerDescendants,
-            .chooseFocus,
+            .chooseFocus, .zoomIn, .zoomOut, .actualSize,
         ]
         let reviewVerbs: Set<ArchiveCommand> = [
             .acceptSuggestion, .declineSuggestion, .somebodyNew, .refreshReview,

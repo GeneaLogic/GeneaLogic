@@ -30,6 +30,8 @@ struct PersonMentionRow: View {
             Image(systemName: "person")
                 .imageScale(.large)
                 .foregroundStyle(.secondary)
+                // Decorative: VoiceOver read its raw symbol name (89b).
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 header
                 MentionRecordedFacts(
@@ -166,6 +168,8 @@ private struct MentionResolutionControl: View {
                 HStack(spacing: 4) {
                     Image(systemName: "questionmark.circle")
                         .imageScale(.small)
+                        // Decorative: VoiceOver read its raw symbol name (89b).
+                        .accessibilityHidden(true)
                     Text("Missing person")
                 }
                 .font(.caption)

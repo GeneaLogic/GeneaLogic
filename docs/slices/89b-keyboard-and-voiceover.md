@@ -85,6 +85,23 @@ whether each control can be reached and pressed. **Your own GeneaLogic needs to 
 for this**, since both share a bundle id. What it finds is fixed in this slice when it is
 the kind listed above; anything else is raised in a sentence first.
 
+## Found in the walk
+
+The live read (26 states, `debugDescription` from 89's walk) confirmed 2 (the cards were
+read Marcus, Irving, Rose, Fay, Isaac, Esther: build order) and added labels the audit
+passes but VoiceOver reads badly:
+
+- **Decorative symbols are read by their raw names.** "Arrow Up Circle", "Love",
+  "Sparkle", "Person Silhouette", "Calendar", "Plain Text Document" ahead of each row's
+  text. Hidden where the text beside them says it; named where it doesn't (a suggested
+  relationship's *stated* or *inferred*).
+- **A menu's chevron is a second menu**, "Go Down", beside Add… and a relationship's
+  nature, which read as its value alone ("Unspecified"). Now one menu, *Nature*.
+- **Unnamed controls:** the tree's depth steppers ("3, stepper"), Add Relationship's
+  Nature pop-up, New Person's two fields, and the tree's focus button, which read as a
+  bare name.
+- **Every name, fact and event ends in "Remove".** Now "Remove Birth".
+
 ## Out of scope
 
 - **Arrow-key navigation between relatives** in the tree (fork 3's alternative).

@@ -147,10 +147,31 @@ extension ArchiveModel {
     /// Runs one Review verb, counting the write it starts as a Review decision, which the
     /// two commands wait for (`CommandContext.isDecidingReview`). A row's verdict on a
     /// suggestion or a candidate counts too (slice 83b): its row is Review's as well.
-    func decide(_ verb: () -> Void) {
+    ///
+    /// `outcome` is what VoiceOver hears when the write lands (slice 89b): "Confirmed",
+    /// then the row the selection moves on to. A verb that writes nothing (a suggestion
+    /// that opens its editor) announces nothing.
+    func decide(_ outcome: String, _ verb: () -> Void) {
         marksNextMutationAsReviewDecision = true
+        pendingDecisionAnnouncement = ReviewDecisionAnnouncement(
+            outcome: outcome, before: reviewRows, selected: selectedReviewID)
         verb()
         marksNextMutationAsReviewDecision = false
+        pendingDecisionAnnouncement = nil
+    }
+
+    /// Tells VoiceOver a Review decision landed, and on Review where the selection goes.
+    func announce(_ decision: ReviewDecisionAnnouncement) {
+        let next: String? =
+            activeTab == .review
+            ? ReviewTarget.selection(decision.selected, before: decision.before, after: reviewRows)
+                .flatMap { id in
+                    id == decision.selected
+                        ? nil : reviewSidebarRows().first { $0.id == id }?.spokenTitle
+                }
+            : nil
+        Announcement.post(decision.text(next: next))
+        if next != nil { reviewFocusRequests += 1 }
     }
 
     /// ⌘↩ on `target`: the top row's yes. A suggestion that can only be applied (a couple
@@ -160,12 +181,12 @@ extension ArchiveModel {
     /// lands, so a quick second press would otherwise decide the same row again. The
     /// commands are off until it lands (`isDecidingReview`), and the menu beeps.
     func acceptReviewRow(_ target: ReviewTarget) {
-        decide { accept(target) }
+        decide(Self.acceptOutcome(target.lane)) { accept(target) }
     }
 
     /// ⌘⌫ on `target`: the top row's no. See `acceptReviewRow`.
     func declineReviewRow(_ target: ReviewTarget) {
-        decide { decline(target) }
+        decide(Self.declineOutcome(target.lane)) { decline(target) }
     }
 
     /// A candidate card's Confirm or Reject (slice 83b), on that card's candidate rather
@@ -175,12 +196,31 @@ extension ArchiveModel {
             let candidate = item.candidates.first(where: { $0.suggestion.personID == target.person }
             )
         else { return }
-        decide {
+        decide(confirming ? "Confirmed" : "Rejected") {
             if confirming {
                 confirmSuggestion(candidate.suggestion)
             } else {
                 rejectSuggestion(candidate.suggestion)
             }
+        }
+    }
+
+    /// What ⌘↩ did, by lane, for VoiceOver (slice 89b): the verbs' own words.
+    nonisolated static func acceptOutcome(_ lane: ReviewLane) -> String {
+        switch lane {
+        case .name: "Confirmed"
+        case .facts, .relationship: "Recorded"
+        case .duplicate: "Merged"
+        }
+    }
+
+    /// What ⌘⌫ did, by lane. See `acceptOutcome`.
+    nonisolated static func declineOutcome(_ lane: ReviewLane) -> String {
+        switch lane {
+        case .name: "Rejected"
+        case .relationship: "Dismissed"
+        case .duplicate: "Marked not a duplicate"
+        case .facts: "Declined"
         }
     }
 

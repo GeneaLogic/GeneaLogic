@@ -74,7 +74,8 @@ extension ArchiveModel {
         case .toggleInspector:
             context.selectedArtifact = selectedArtifact
             context.inspectorVisible = inspectorVisible
-        case .mergePerson, .chooseFocus: context.personCount = persons.count
+        case .mergePerson, .chooseFocus, .zoomIn, .zoomOut, .actualSize:
+            context.personCount = persons.count
         case .emptyTrash: context.trashCount = trashCount
         case .moreAncestors, .fewerAncestors, .moreDescendants, .fewerDescendants:
             context.personCount = persons.count

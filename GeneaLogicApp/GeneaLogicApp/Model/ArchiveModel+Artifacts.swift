@@ -433,6 +433,7 @@ extension ArchiveModel {
             trashMovesInFlight.remove(fileID.raw)
             registerFileRevert(change, actionName: "Move to Trash")
             bumpAndRefresh()
+            Announcement.post("File moved to the Trash.")
         } failure: { [self] _ in
             trashMovesInFlight.remove(fileID.raw)
             return false
@@ -575,6 +576,7 @@ extension ArchiveModel {
             trashMovesInFlight.remove(id.raw)
             registerArtifactRestore(of: id, deletion: deletion, actionName: "Move to Trash")
             bumpAndRefresh()
+            Announcement.post("Moved to the Trash.")
         } failure: { [self] _ in
             trashMovesInFlight.remove(id.raw)
             return false

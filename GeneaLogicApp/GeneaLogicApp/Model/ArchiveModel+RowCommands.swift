@@ -19,11 +19,11 @@ extension ArchiveModel {
         // suggestion can be Review's top row, so ⌘↩ waits for it rather than recording it
         // twice, and so does a second click.
         case (.recordSuggestedFact, .factSuggestion(let target)):
-            decide { recordSuggestedFact(target.suggestion, for: target.person) }
+            decide("Recorded") { recordSuggestedFact(target.suggestion, for: target.person) }
         case (.recordSuggestedRelationship, .relationshipSuggestion(let target)):
-            decide { confirmSuggestedRelationship(target.item) }
+            decide("Recorded") { confirmSuggestedRelationship(target.item) }
         case (.dismissSuggestedRelationship, .relationshipSuggestion(let target)):
-            decide { dismissSuggestedRelationship(target.item) }
+            decide("Dismissed") { dismissSuggestedRelationship(target.item) }
         case (.showSource, .source(let target)):
             navigateToArtifact(target.artifact)
         case (.unlinkSource, .source(let target)):

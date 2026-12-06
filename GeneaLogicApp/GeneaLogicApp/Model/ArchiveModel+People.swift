@@ -106,6 +106,7 @@ extension ArchiveModel {
         } commit: { [self] removed in
             registerPersonRestore(removed, actionName: "Delete Person")
             bumpAndRefresh()
+            Announcement.post("Person deleted.")
             // Same reason as the merge: a duplicates row naming a deleted person offers a
             // merge that can only throw.
             dropDuplicateRows(naming: id)
@@ -260,6 +261,8 @@ extension ArchiveModel {
             registerMergeRevert(decision, actionName: "Merge People")
             lastCreatedPerson = survivor
             bumpAndRefresh()
+            Announcement.post(
+                "Merged into \(decision.survivor.displayName ?? "the person kept").")
             // The absorbed person is gone, so any duplicates row naming them now offers an
             // impossible operation — and every *other* pair's score moved too, since the
             // survivor absorbed a second record's names and facts.

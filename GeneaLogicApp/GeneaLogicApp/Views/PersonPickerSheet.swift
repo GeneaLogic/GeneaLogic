@@ -13,7 +13,7 @@ import SwiftUI
 ///
 /// Each of those had hand-written its own copy of the same ~45 lines — the
 /// `searchText`/`results` pair and its reload, the sizing block, the
-/// `ScrollView`-of-`PersonPickRow` list, the centred empty state and the Cancel footer —
+/// `ScrollView`-of-`PersonPickRow` list (`PersonPickList` since 89b), the centred empty state and the Cancel footer —
 /// and the copies had **already drifted** (four different action verbs, two different
 /// empty-state rules) before anyone noticed. What actually differs between them is the
 /// wording, what extra controls sit above the search field, and what happens on select;
@@ -59,9 +59,9 @@ struct PersonPickerSheet<Accessory: View, FooterLeading: View>: View {
         VStack(alignment: .leading, spacing: 16) {
             header
             accessory()
-            PersonSearchField(text: $searchText)
-            Divider()
-            peopleList
+            PersonPickList(
+                results: results, searchText: $searchText, actionLabel: actionLabel,
+                empty: { emptyState }, onSelect: onSelect)
             Divider()
             footer
         }
@@ -89,25 +89,12 @@ struct PersonPickerSheet<Accessory: View, FooterLeading: View>: View {
         }
     }
 
-    @ViewBuilder
-    private var peopleList: some View {
-        if results.isEmpty {
-            Text(hasAnyCandidate ? noMatchMessage : emptyMessage)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                .multilineTextAlignment(.center)
-        } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(results, id: \.uid) { person in
-                        PersonPickRow(person: person, actionLabel: actionLabel) {
-                            onSelect(person.uid)
-                        }
-                    }
-                }
-            }
-        }
+    private var emptyState: some View {
+        Text(hasAnyCandidate ? noMatchMessage : emptyMessage)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .multilineTextAlignment(.center)
     }
 
     private var footer: some View {

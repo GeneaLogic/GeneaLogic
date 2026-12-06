@@ -197,6 +197,18 @@ enum ReviewSidebarRow: Identifiable {
         }
     }
 
+    /// The row as VoiceOver names it when the selection moves to it (slice 89b), or `nil`
+    /// for the progress row.
+    var spokenTitle: String? {
+        switch self {
+        case .name(let item): item.recordedName
+        case .fact(let item): "Facts for \(item.displayName)"
+        case .relationship(let item): item.claim
+        case .duplicate(let item): "\(item.firstName) and \(item.secondName)"
+        case .scanningDuplicates: nil
+        }
+    }
+
     /// The row's worklist target, or `nil` for the progress row.
     var target: ReviewTarget? {
         switch self {
