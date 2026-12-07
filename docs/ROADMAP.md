@@ -198,10 +198,7 @@ the one command source (`ArchiveCommand`), the accessibility audit at each UI sl
 hand-off, and a UI audit at each milestone's close, the next at `0.2`'s
 ([#104](https://github.com/GeneaLogic/GeneaLogic/issues/104)).
 
-**The rest of `0.1`**, outside the Mac pass. **First, the audit in CI**
-([#102](https://github.com/GeneaLogic/GeneaLogic/issues/102)): until it runs on every PR, it runs only when someone
-remembers. Then GeneaLogicKit as a SwiftPM URL dependency with a quiet cold build
-([#17](https://github.com/GeneaLogic/GeneaLogic/issues/17), [#18](https://github.com/GeneaLogic/GeneaLogic/issues/18), one slice), and the open bugs.
+**The rest of `0.1`** runs alongside workstream 6, in the order given there.
 
 ### Workstream 6 — distribution
 
@@ -210,15 +207,34 @@ and the app and CLI are always the same version. The Mac App Store stays possibl
 app is already sandboxed), but a sandboxed `genea` cannot open user paths from
 Terminal, which breaks the agent-drives-the-CLI case 47 was built for.
 
-- **Decide enrollment first** ([#66](https://github.com/GeneaLogic/GeneaLogic/issues/66)): showing "GeneaLogic" as the developer needs a
-  D-U-N-S number, which takes weeks, and every downloadable build waits on membership.
-- **Then the build:** versioning from the tag ([#64](https://github.com/GeneaLogic/GeneaLogic/issues/64)), the embedded CLI ([#65](https://github.com/GeneaLogic/GeneaLogic/issues/65)),
-  and signing, notarization and the DMG in CI ([#67](https://github.com/GeneaLogic/GeneaLogic/issues/67)). The updater ([#68](https://github.com/GeneaLogic/GeneaLogic/issues/68)) ships in the
-  first build, or that build can't update itself.
-- **Application Support differs between the sandboxed app and the unsandboxed CLI.**
-  That is fine today, because everything they share lives in the package. Future shared
-  user-level state (a gazetteer, the name-variant table, a default archive) goes in an
-  App Group container.
+**The order, for the rest of `0.1`.** Most of distribution is waiting on enrollment,
+so the rest of `0.1` fills the wait. *Settled 2026-12-07.*
+
+1. **[#113](https://github.com/GeneaLogic/GeneaLogic/issues/113) first:** a file's name can take its temporary copy outside the preview
+   folder, which can reach the open archive.
+2. **Decide enrollment ([#66](https://github.com/GeneaLogic/GeneaLogic/issues/66)) straight after.** Showing "GeneaLogic" as the developer
+   needs a D-U-N-S number, which takes weeks, and every signed build waits on
+   membership, so deciding early starts the clock.
+3. **While enrollment is pending,** the work that needs no certificate:
+   - **The bugs, by consequence:** [#109](https://github.com/GeneaLogic/GeneaLogic/issues/109) (⌘⌫ in a text field), [#110](https://github.com/GeneaLogic/GeneaLogic/issues/110) (Review's
+     decision guard), [#114](https://github.com/GeneaLogic/GeneaLogic/issues/114) (archive access), [#111](https://github.com/GeneaLogic/GeneaLogic/issues/111) then [#63](https://github.com/GeneaLogic/GeneaLogic/issues/63) (Review's cost;
+     [#63](https://github.com/GeneaLogic/GeneaLogic/issues/63)'s fix copies [#111](https://github.com/GeneaLogic/GeneaLogic/issues/111)'s pattern), [#115](https://github.com/GeneaLogic/GeneaLogic/issues/115) (Trash reads), and the rest of
+     the milestone's.
+   - **The audit in CI ([#102](https://github.com/GeneaLogic/GeneaLogic/issues/102)),** so the guard runs on every PR rather than when
+     someone remembers.
+   - **GeneaLogicKit as a SwiftPM URL dependency, with a quiet cold build**
+     ([#17](https://github.com/GeneaLogic/GeneaLogic/issues/17), [#18](https://github.com/GeneaLogic/GeneaLogic/issues/18), one slice).
+   - **The build pieces that need no certificate:** versioning from the tag
+     ([#64](https://github.com/GeneaLogic/GeneaLogic/issues/64)), the embedded CLI ([#65](https://github.com/GeneaLogic/GeneaLogic/issues/65)), and the updater decision ([#68](https://github.com/GeneaLogic/GeneaLogic/issues/68)): it
+     ships in the first build, or that build can't update itself.
+4. **When membership lands:** signing, notarization and the DMG in CI ([#67](https://github.com/GeneaLogic/GeneaLogic/issues/67)). It
+   produces `0.1`'s exit criterion (a stranger downloads the DMG, opens an archive, and
+   `genea` works in Terminal), so it is the last step.
+
+**Application Support differs between the sandboxed app and the unsandboxed CLI.** That
+is fine today, because everything they share lives in the package. Future shared
+user-level state (a gazetteer, the name-variant table, a default archive) goes in an App
+Group container.
 
 ### Alongside 5 and 6 — contributor docs
 
