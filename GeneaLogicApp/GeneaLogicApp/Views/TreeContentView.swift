@@ -27,6 +27,9 @@ struct TreeContentView: View {
     /// non-biological link is distinguished, so the drawing never implies a nature
     /// the record doesn't claim.
     let qualifiers: [RelationshipID: FactType]
+    /// Who each card is to the focus (slice 89b): what the connectors say, said to
+    /// VoiceOver.
+    let relations: [PersonID: TreeRelation]
     /// Refocuses the tree on a person (a card tap).
     let onFocus: (PersonID) -> Void
 
@@ -38,12 +41,17 @@ struct TreeContentView: View {
             .frame(width: geometry.canvasSize.width, height: geometry.canvasSize.height)
             .accessibilityHidden(true)
 
-            ForEach(layout.nodes) { node in
+            // In reading order (slice 89b): VoiceOver reads the cards in the order they
+            // are drawn, and the builder's order jumps between generations.
+            ForEach(TreeRelation.readingOrder(of: layout)) { node in
                 let frame = geometry.frame(of: node)
                 TreePersonCard(
                     person: node.person,
                     summary: personsByID[node.person],
                     isFocus: node.isFocus,
+                    relation: relations[node.person]?.description { relative in
+                        personsByID[relative]?.displayName ?? "Unnamed person"
+                    },
                     onFocus: { onFocus(node.person) }
                 )
                 .frame(width: frame.width, height: frame.height)
@@ -210,6 +218,8 @@ private struct TreePersonCard: View {
     let person: PersonID
     let summary: PersonSummary?
     let isFocus: Bool
+    /// "grandparent", "partner of …": read after the name and date (slice 89b).
+    let relation: String?
     let onFocus: () -> Void
 
     @State private var isHovering = false
@@ -268,7 +278,9 @@ private struct TreePersonCard: View {
         .onHover { isHovering = $0 }
         .disabled(isDangling)
         .help(isDangling ? "This person's record was deleted" : "Focus the tree on \(name)")
-        .accessibilityLabel(name)
+        // Name, date and relation (slice 89b). The name alone said nothing the connectors
+        // say: a parent and a grandchild read alike.
+        .accessibilityLabel([name, dateLine, relation].compactMap(\.self).joined(separator: ", "))
         .contextMenu {
             CommandButton(.focusHere, on: .person(person))
             CommandButton(.showInPeople, on: .person(person))

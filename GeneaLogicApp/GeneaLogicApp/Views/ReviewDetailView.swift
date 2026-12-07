@@ -259,6 +259,9 @@ private struct CandidateCard: View {
                         .foregroundStyle(.secondary)
                 }
                 .help("A roll-up for ordering the queue. The dimensions below are the evidence.")
+                // One element (slice 89b): VoiceOver read "72", then "confidence".
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Confidence \(candidate.confidence)")
             }
 
             let agreement = candidate.suggestion.match.breakdown.agreementLine
@@ -290,6 +293,10 @@ private struct CandidateCard: View {
         .padding(12)
         .background(.quinary, in: RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
+        // A group named for its candidate (slice 89b), so a card's Confirm says whose: on
+        // any card but the top, it isn't the one the keys would confirm.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(candidate.displayName)
         .rowCommandMenu(subject)
     }
 }

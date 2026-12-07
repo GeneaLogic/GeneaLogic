@@ -46,7 +46,7 @@ struct ReviewDuplicateDetailView: View {
             titleVisibility: .visible, presenting: pendingMerge
         ) { merge in
             Button("Merge People") {
-                model.mergePersons(merge.absorbed, into: merge.survivor)
+                model.mergeDuplicate(merge.absorbed, into: merge.survivor)
             }
         } message: { _ in
             Text(MergeWording.explanation)
@@ -94,6 +94,9 @@ struct ReviewDuplicateDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 .help("A roll-up for ordering the queue. The dimensions below are the evidence.")
+                // One element (slice 89b): VoiceOver read "72", then "confidence".
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Confidence \(item.confidence)")
             }
 
             let breakdown = item.candidate.match.breakdown

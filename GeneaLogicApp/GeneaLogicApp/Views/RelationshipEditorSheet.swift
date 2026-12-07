@@ -88,6 +88,9 @@ struct RelationshipEditorSheet: View {
                 }
             }
             .fixedSize()
+            // Named outright (slice 89b): the title reached VoiceOver as text beside an
+            // unnamed pop-up.
+            .accessibilityLabel("Nature")
             Text("Leave as Unspecified until the nature of the link is established.")
                 .font(.caption)
                 .foregroundStyle(.secondary)

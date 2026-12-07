@@ -58,6 +58,7 @@ extension ArchiveModel {
         } commit: { [self] _ in
             registerArtifactRedelete(of: uid, actionName: "Restore Artifact")
             bumpAndRefresh()
+            Announcement.post("Restored.")
         }
     }
 
@@ -97,6 +98,7 @@ extension ArchiveModel {
                 FileChange(artifactID: trashed.artifactUID, operation: .added(entry)),
                 actionName: "Restore File")
             bumpAndRefresh()
+            Announcement.post("File restored.")
         }
     }
 

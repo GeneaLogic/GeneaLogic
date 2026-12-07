@@ -18,8 +18,12 @@ struct NewPersonSheet: View {
                 .font(.headline)
 
             Form {
+                // Named outright (slice 89b), as 89's fields were: a column form shows
+                // the title beside the field, and VoiceOver heard an unnamed field.
                 TextField("Given name", text: $given)
+                    .accessibilityLabel("Given name")
                 TextField("Surname", text: $surname)
+                    .accessibilityLabel("Surname")
             }
             .formStyle(.columns)
 

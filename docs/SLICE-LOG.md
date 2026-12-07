@@ -4605,6 +4605,24 @@ been two slices.
   **From `/code-review`:** an issue is excused as another state's by membership (not in
   the subject's snapshot, or wholly off-screen), not by frame, so the subject's own
   element crossing its edge is judged; the filter is released by the model.
+- **89b — keyboard and VoiceOver** (app only; no format change; #45). G18, second half.
+  **The invariants:** a person is picked from the keyboard as in Open Quickly (one
+  `PersonPickList`: ↑/↓ highlight, Return picks, the highlight follows its person
+  through a new search); a tree card reads *name, date, relation to the focus*
+  (`TreeRelation`, from the layout alone, neutral terms), a generation at a time; a row's
+  commands are its VoiceOver actions, from 83b's one source; an outcome that lands away
+  from VoiceOver is announced (`Announcement`), a Review decision with where the
+  selection went, and a decision hands focus to the list. **Found by a live read**
+  (89's walk dumping `debugDescription`, since the shell isn't an accessibility client):
+  the audit passes what reads badly. Decorative SF Symbols are read by raw name
+  ("Sparkle", "Person Silhouette"); a `Menu` label's chevron is a second menu, "Go Down";
+  a stepper or pop-up whose title is laid out beside it is unnamed, as 89's text fields
+  were; a match breakdown's cells are four elements a row. **Gotcha:** the walk shares
+  the `-DD` build, so nothing builds while it runs, and `debugDescription` at every state
+  makes it three times slower. A view inside a magnified `NSScrollView` reports its
+  unzoomed frame, so a zoom is tested by the canvas's accessibility value. **From
+  `/code-review`:** Return picks no one until you search or press an arrow; a deleted
+  selection moves to the next row, as in Mail.
 
 ## Carryovers and parked work
 

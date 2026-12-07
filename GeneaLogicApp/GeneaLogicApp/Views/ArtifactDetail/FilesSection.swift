@@ -83,6 +83,8 @@ private struct FileRow: View {
                     Image(systemName: "doc")
                         .imageScale(.large)
                         .foregroundStyle(.secondary)
+                        // Decorative: VoiceOver read its raw symbol name (89b).
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 8) {
                             Text(entry.originalName)

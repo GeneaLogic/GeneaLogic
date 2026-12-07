@@ -17,6 +17,8 @@ struct AddAffordanceLabel: View {
             if opensMenu {
                 Image(systemName: "chevron.down")
                     .imageScale(.small)
+                    // Its menu says it opens one; VoiceOver read a second "Go Down" (89b).
+                    .accessibilityHidden(true)
             }
         }
         .foregroundStyle(.primary)

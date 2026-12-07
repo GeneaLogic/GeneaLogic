@@ -91,10 +91,10 @@ struct ReviewCommandHost: ViewModifier {
             ) { item in
                 let names = item.distinguishedNames
                 Button("Keep \(names.first)") {
-                    model.mergePersons(item.candidate.person2, into: item.candidate.person1)
+                    model.mergeDuplicate(item.candidate.person2, into: item.candidate.person1)
                 }
                 Button("Keep \(names.second)") {
-                    model.mergePersons(item.candidate.person1, into: item.candidate.person2)
+                    model.mergeDuplicate(item.candidate.person1, into: item.candidate.person2)
                 }
             } message: { _ in
                 Text(MergeWording.explanation)

@@ -32,7 +32,31 @@ struct ZoomableCanvas<Content: View>: NSViewRepresentable {
     let contentSize: CGSize
     let minMagnification: CGFloat
     let maxMagnification: CGFloat
+    /// A zoom asked for from the keyboard (slice 89b): View ▸ Zoom In, Zoom Out, Actual
+    /// Size. Applied once per `serial`, so a redraw doesn't repeat it.
+    var zoom: ZoomRequest = ZoomRequest(step: .actualSize, serial: 0)
     @ViewBuilder var content: Content
+
+    final class Coordinator {
+        var appliedZoom: Int
+        /// Keeps the zoom's accessibility value current after a pinch.
+        var magnifyObserver: NSObjectProtocol?
+        init(appliedZoom: Int) { self.appliedZoom = appliedZoom }
+    }
+
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.magnifyObserver.map(NotificationCenter.default.removeObserver)
+    }
+
+    /// The zoom as VoiceOver reads it, on the scroll area: "125%" (slice 89b). Also what
+    /// a UI test reads, since a card's frame reaches accessibility at its unzoomed size.
+    static func zoomDescription(_ magnification: CGFloat) -> String {
+        "\(Int((magnification * 100).rounded()))%"
+    }
+
+    /// Starts from the request already made: the canvas is rebuilt whenever the tree
+    /// comes back from an empty state, and a request it never saw is not one to replay.
+    func makeCoordinator() -> Coordinator { Coordinator(appliedZoom: zoom.serial) }
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = CenteringScrollView()
@@ -43,6 +67,17 @@ struct ZoomableCanvas<Content: View>: NSViewRepresentable {
         scrollView.minMagnification = minMagnification
         scrollView.maxMagnification = maxMagnification
         scrollView.drawsBackground = false
+        scrollView.setAccessibilityIdentifier("ZoomableCanvas")
+        scrollView.setAccessibilityValue(Self.zoomDescription(scrollView.magnification))
+        context.coordinator.magnifyObserver = NotificationCenter.default.addObserver(
+            forName: NSScrollView.didEndLiveMagnifyNotification, object: scrollView,
+            queue: .main
+        ) { [weak scrollView] _ in
+            MainActor.assumeIsolated {
+                guard let scrollView else { return }
+                scrollView.setAccessibilityValue(Self.zoomDescription(scrollView.magnification))
+            }
+        }
 
         let hosting = NSHostingView(rootView: content)
         hosting.frame = CGRect(origin: .zero, size: contentSize)
@@ -55,6 +90,18 @@ struct ZoomableCanvas<Content: View>: NSViewRepresentable {
         hosting.rootView = content
         if hosting.frame.size != contentSize {
             hosting.frame = CGRect(origin: .zero, size: contentSize)
+        }
+        if zoom.serial != context.coordinator.appliedZoom {
+            context.coordinator.appliedZoom = zoom.serial
+            let target = min(
+                max(zoom.magnification(from: scrollView.magnification), minMagnification),
+                maxMagnification)
+            let visible = scrollView.contentView.bounds
+            // Not animated: a second ⌘+ during an animation would step from where the
+            // first had got to, not from where it was going.
+            scrollView.setMagnification(
+                target, centeredAt: CGPoint(x: visible.midX, y: visible.midY))
+            scrollView.setAccessibilityValue(Self.zoomDescription(target))
         }
     }
 }
@@ -76,6 +123,24 @@ private final class CenteringScrollView: NSScrollView {
         origin.y = size.height < visible.height ? (visible.height - size.height) / 2 : 0
         if document.frame.origin != origin {
             document.setFrameOrigin(origin)
+        }
+    }
+}
+
+/// One keyboard zoom step for a `ZoomableCanvas` (slice 89b).
+struct ZoomRequest: Equatable {
+    enum Step { case `in`, out, actualSize }
+    let step: Step
+    /// Distinguishes two requests for the same step.
+    let serial: Int
+
+    /// The magnification after this step from `current`: a quarter in or out, as
+    /// Preview's keys roughly go, or back to 1.
+    func magnification(from current: CGFloat) -> CGFloat {
+        switch step {
+        case .in: current * 1.25
+        case .out: current / 1.25
+        case .actualSize: 1
         }
     }
 }

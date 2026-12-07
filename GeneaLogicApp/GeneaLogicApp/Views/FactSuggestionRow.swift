@@ -27,6 +27,8 @@ struct FactSuggestionRow: View {
             Image(systemName: "sparkles")
                 .imageScale(.large)
                 .foregroundStyle(.secondary)
+                // Decorative: VoiceOver read its raw symbol name (89b).
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(suggestion.evidenceLine)
                     .fontWeight(.medium)

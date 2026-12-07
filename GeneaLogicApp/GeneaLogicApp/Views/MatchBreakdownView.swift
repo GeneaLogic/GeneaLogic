@@ -114,6 +114,9 @@ private struct DimensionRow: View {
                 }
             }
         }
+        // One element per row (slice 89b): VoiceOver stepped through "Name", "Phonetic",
+        // "98", "via Daitch Mokotoff" as four.
+        .accessibilityElement(children: .combine)
     }
 
     /// The label column, sized so every row's verdict starts at the same x.

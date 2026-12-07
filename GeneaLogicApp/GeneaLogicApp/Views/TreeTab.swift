@@ -28,6 +28,8 @@ struct TreeTab: View {
 
     @State private var render: TreeRender?
     @State private var isPickingFocus = false
+    /// The last zoom asked for from the keyboard (slice 89b).
+    @State private var zoom = ZoomRequest(step: .actualSize, serial: 0)
     @State private var focusSearch = ""
 
     /// Everything one rebuild produces, computed once per rebuild rather than per body
@@ -42,6 +44,8 @@ struct TreeTab: View {
         /// Whether the focus has *any* relationship in the archive, which is a
         /// different question from whether any relative fits inside the current depth.
         let focusHasRelatives: Bool
+        /// Who each card is to the focus, for VoiceOver (slice 89b).
+        let relations: [PersonID: TreeRelation]
     }
 
     /// The person the tree is actually drawn around: the shared selection when it
@@ -99,7 +103,8 @@ struct TreeTab: View {
 
     private static func runs(_ command: ArchiveCommand) -> Bool {
         switch command {
-        case .moreAncestors, .fewerAncestors, .moreDescendants, .fewerDescendants, .chooseFocus:
+        case .moreAncestors, .fewerAncestors, .moreDescendants, .fewerDescendants, .chooseFocus,
+            .zoomIn, .zoomOut, .actualSize:
             true
         default: false
         }
@@ -114,6 +119,9 @@ struct TreeTab: View {
         case .chooseFocus:
             focusSearch = ""
             isPickingFocus = true
+        case .zoomIn: zoom = ZoomRequest(step: .in, serial: zoom.serial + 1)
+        case .zoomOut: zoom = ZoomRequest(step: .out, serial: zoom.serial + 1)
+        case .actualSize: zoom = ZoomRequest(step: .actualSize, serial: zoom.serial + 1)
         default: break
         }
     }
@@ -162,7 +170,8 @@ struct TreeTab: View {
                         .first { FactType.parentChildCases.contains($0.type) }
                         .map { (relationship.uid, $0.type) }
                 }, uniquingKeysWith: { first, _ in first }),
-            focusHasRelatives: relationships.contains { $0.involves(subject) }
+            focusHasRelatives: relationships.contains { $0.involves(subject) },
+            relations: TreeRelation.relations(in: layout)
         )
     }
 
@@ -172,13 +181,15 @@ struct TreeTab: View {
         ZoomableCanvas(
             contentSize: render.geometry.canvasSize,
             minMagnification: Layout.Tree.minMagnification,
-            maxMagnification: Layout.Tree.maxMagnification
+            maxMagnification: Layout.Tree.maxMagnification,
+            zoom: zoom
         ) {
             TreeContentView(
                 layout: render.layout,
                 geometry: render.geometry,
                 personsByID: render.personsByID,
                 qualifiers: render.qualifiers,
+                relations: render.relations,
                 onFocus: { focus = $0 }
             )
             // `NSHostingView` starts a fresh SwiftUI environment rather than inheriting
@@ -234,14 +245,20 @@ struct TreeTab: View {
         HStack(spacing: 16) {
             focusPicker
             Spacer()
+            // Named (slice 89b): the title reached VoiceOver as text beside an unnamed
+            // stepper, which read as "3, stepper".
             Stepper(
                 "Ancestors: \(ancestorDepth)",
                 value: Binding(get: { ancestorDepth }, set: { ancestorDepth = $0 }),
-                in: TreeDepths.range)
+                in: TreeDepths.range
+            )
+            .accessibilityLabel("Ancestors")
             Stepper(
                 "Descendants: \(descendantDepth)",
                 value: Binding(get: { descendantDepth }, set: { descendantDepth = $0 }),
-                in: TreeDepths.range)
+                in: TreeDepths.range
+            )
+            .accessibilityLabel("Descendants")
         }
         .font(.callout)
         .padding(.horizontal, 12)
@@ -252,7 +269,7 @@ struct TreeTab: View {
 
     /// A searchable popover rather than a flat menu of every person: a real archive
     /// reaches hundreds, where an unsearchable menu is unusable. Reuses the same
-    /// `PersonSearchField` + `PersonPickRow` pair (and the same engine-backed
+    /// `PersonPickList` (and the same engine-backed
     /// `matchingPersons`) as the resolve-mention and relationship-editor pickers, so
     /// searching for a person works identically everywhere.
     private var focusPicker: some View {
@@ -265,22 +282,17 @@ struct TreeTab: View {
         .buttonStyle(.plain)
         .fixedSize()
         .help("The person the tree is centred on")
+        // A name alone didn't say what pressing it does (slice 89b).
+        .accessibilityLabel("Tree focus")
+        .accessibilityValue(focusName)
+        .accessibilityHint("Choose another person to centre the tree on.")
         .popover(isPresented: $isPickingFocus, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 8) {
-                PersonSearchField(text: $focusSearch)
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(model.matchingPersons(focusSearch), id: \.uid) { person in
-                            PersonPickRow(person: person, actionLabel: "Focus") {
-                                focus = person.uid
-                                isPickingFocus = false
-                            }
-                        }
-                    }
-                    // Named (slice 89): the stack reached accessibility unnamed.
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel("People")
-                }
+            PersonPickList(
+                results: model.matchingPersons(focusSearch), searchText: $focusSearch,
+                actionLabel: "Focus", empty: { EmptyView() }
+            ) { person in
+                focus = person
+                isPickingFocus = false
             }
             .padding(Layout.sheetPadding)
             .frame(width: Layout.Tree.focusPickerWidth, height: Layout.Tree.focusPickerHeight)

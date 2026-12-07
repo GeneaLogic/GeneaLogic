@@ -668,6 +668,14 @@ final class ArchiveModel {
     /// writes nothing can't tag a later, unrelated mutation.
     var marksNextMutationAsReviewDecision = false
 
+    /// What VoiceOver is told when the Review decision being started lands (slice 89b):
+    /// set and cleared with `marksNextMutationAsReviewDecision`, by `decide`.
+    var pendingDecisionAnnouncement: ReviewDecisionAnnouncement?
+
+    /// Bumped when a Review decision moves the selection on to another row (slice 89b),
+    /// for the sidebar's list to take the focus: the row or card that had it has gone.
+    var reviewFocusRequests = 0
+
     /// Whether any mutation is still on the write queue.
     var hasMutationsInFlight: Bool { mutationsInFlight > 0 }
 
@@ -754,6 +762,8 @@ final class ArchiveModel {
         beginMutation()
         let isReviewDecision = marksNextMutationAsReviewDecision
         marksNextMutationAsReviewDecision = false
+        let decisionAnnouncement = pendingDecisionAnnouncement
+        pendingDecisionAnnouncement = nil
         if isReviewDecision { reviewDecisionsInFlight += 1 }
         Task { @MainActor in
             defer {
@@ -763,6 +773,7 @@ final class ArchiveModel {
             do {
                 let result = try await onWriteQueue { try work(archive) }
                 commit(result)
+                if let decisionAnnouncement { announce(decisionAnnouncement) }
             } catch {
                 if failure?(error) != true { actionError = describe(error) }
                 // **Resync the views even though nothing was written** (52's

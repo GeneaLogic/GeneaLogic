@@ -197,6 +197,18 @@ enum ReviewSidebarRow: Identifiable {
         }
     }
 
+    /// The row as VoiceOver names it when the selection moves to it (slice 89b), or `nil`
+    /// for the progress row.
+    var spokenTitle: String? {
+        switch self {
+        case .name(let item): item.recordedName
+        case .fact(let item): "Facts for \(item.displayName)"
+        case .relationship(let item): item.claim
+        case .duplicate(let item): "\(item.firstName) and \(item.secondName)"
+        case .scanningDuplicates: nil
+        }
+    }
+
     /// The row's worklist target, or `nil` for the progress row.
     var target: ReviewTarget? {
         switch self {
@@ -218,4 +230,13 @@ enum ReviewSidebarRow: Identifiable {
         rows += duplicates.map(Self.duplicate)
         return rows
     }
+}
+
+/// The row that takes the selection when the selected one is deleted (slice 89b): the
+/// next one still listed, else the one before, so ⌫ works down a list as in Mail. `nil`
+/// when nothing is left.
+func rowAfterDeleting<ID: Equatable>(_ removed: ID, before: [ID], after: [ID]) -> ID? {
+    guard let index = before.firstIndex(of: removed) else { return nil }
+    return before[(index + 1)...].first(where: after.contains)
+        ?? before[..<index].last(where: after.contains)
 }

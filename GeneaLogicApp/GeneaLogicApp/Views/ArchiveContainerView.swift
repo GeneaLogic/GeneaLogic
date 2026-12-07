@@ -731,6 +731,10 @@ private struct StandingDamageBanner: View {
         .overlay(alignment: .top) { Divider() }
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .accessibilityElement(children: .contain)
+        // Said when it appears (slice 89b): the bar is at the window's foot, rarely
+        // where VoiceOver is.
+        .onAppear { Announcement.post(wording.headline) }
+        .onChange(of: wording.headline) { _, headline in Announcement.post(headline) }
     }
 
     private var wording: StandingDamageWording {
@@ -758,6 +762,8 @@ private struct IncomingChangeBar: View {
             if change == .stalled {
                 Image(systemName: "arrow.down.circle.fill")
                     .foregroundStyle(.secondary)
+                    // Decorative: VoiceOver read its raw symbol name (89b).
+                    .accessibilityHidden(true)
             } else {
                 ProgressView()
                     .controlSize(.small)
@@ -784,6 +790,8 @@ private struct IncomingChangeBar: View {
         .overlay(alignment: .top) { Divider() }
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .accessibilityElement(children: .contain)
+        .onAppear { Announcement.post(change.headline) }
+        .onChange(of: change) { _, change in Announcement.post(change.headline) }
     }
 }
 
@@ -792,7 +800,7 @@ private struct WaitingForAnotherProcessBar: View {
         HStack(spacing: 8) {
             ProgressView()
                 .controlSize(.small)
-            Text("Waiting for another process to finish writing…")
+            Text(Self.message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -803,5 +811,8 @@ private struct WaitingForAnotherProcessBar: View {
         .overlay(alignment: .top) { Divider() }
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .accessibilityElement(children: .combine)
+        .onAppear { Announcement.post(Self.message) }
     }
+
+    private static let message = "Waiting for another process to finish writing…"
 }

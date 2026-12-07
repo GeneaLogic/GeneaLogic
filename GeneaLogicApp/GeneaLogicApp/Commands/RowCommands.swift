@@ -167,10 +167,29 @@ struct RowCommandMenu: View {
     }
 }
 
+/// A row's commands as VoiceOver actions (slice 89b, fork 4): the same commands as its
+/// context menu, by name, so VoiceOver's Actions menu lists Resolve…, Unlink and the rest
+/// rather than only "Show Menu". What can't run now is left out, since an action can't
+/// be dimmed.
+struct RowCommandActions: View {
+    @Environment(ArchiveModel.self) private var model
+    let subject: CommandSubject
+
+    var body: some View {
+        ForEach(subject.offeredRowMenu.flatMap(\.self), id: \.self) { command in
+            if model.canOffer(command, on: subject) {
+                Button(command.title(on: subject)) { model.perform(command, on: subject) }
+            }
+        }
+    }
+}
+
 extension View {
-    /// The context menu of the row `subject` names (slice 83b).
+    /// The context menu of the row `subject` names (slice 83b), and the same commands as
+    /// its VoiceOver actions (89b).
     func rowCommandMenu(_ subject: CommandSubject) -> some View {
         contextMenu { RowCommandMenu(subject: subject) }
+            .accessibilityActions { RowCommandActions(subject: subject) }
     }
 }
 
