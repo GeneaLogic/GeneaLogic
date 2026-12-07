@@ -116,7 +116,9 @@ struct ArchiveSidebar: View {
         // A deleted selection moves to the next row, and the list keeps the focus (slice
         // 89b): the pane and row that had it are gone. Only a deletion: a row a search or
         // filter hides still exists, and keeps its selection for when it comes back.
-        .onChange(of: model.displayedArtifacts.map(\.uid)) { before, after in
+        // The rows the sidebar shows, Uncatalogued Only applied (#116): the next row must
+        // be one on screen.
+        .onChange(of: shownArtifactIDs) { before, after in
             guard case .artifact(let id) = selection.item,
                 !model.artifacts.contains(where: { $0.uid == id })
             else { return }
@@ -139,6 +141,12 @@ struct ArchiveSidebar: View {
                 if listSelection == nil, selection.item == item { listSelection = item }
             }
         }
+    }
+
+    private var shownArtifactIDs: [ArtifactID] {
+        ShownArtifacts(
+            displayed: model.displayedArtifacts, uncataloguedOnly: model.uncataloguedOnly
+        ).visible.map(\.uid)
     }
 
     private func moveSelection(to item: SidebarItem?) {
@@ -215,6 +223,11 @@ struct ArchiveSidebar: View {
         // ⌫ does what the context menu does: an artifact moves to the Trash at once
         // (slice 86), a person asks first. On the selected row, so from the tree too.
         .onDeleteCommand {
+            // One press, one delete (#116): the selection moves on after a delete, so a
+            // held ⌫ would otherwise take the next row, and the next.
+            if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat {
+                return
+            }
             switch selection.item {
             case .artifact(let id):
                 model.perform(.deleteArtifact, on: .artifact(id), fromSidebar: true)
@@ -552,7 +565,7 @@ struct ArchiveSidebar: View {
 }
 
 /// The Artifacts section's rows after the uncatalogued filter, worked out once per draw.
-private struct ShownArtifacts {
+struct ShownArtifacts {
     /// The rows the section shows.
     let visible: [ArtifactSummary]
 

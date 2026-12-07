@@ -59,9 +59,7 @@ final class ArchiveModel {
 
     /// Results of the active filter (text and/or tags), recomputed by
     /// `applyFilters()`. Only meaningful while `isFiltering`.
-    var filterResults: [ArtifactSummary] = [] {
-        didSet { releaseUncataloguedFilterIfDone() }
-    }
+    var filterResults: [ArtifactSummary] = []
 
     /// The field the browse list is sorted by, driven by the sidebar Sort menu.
     /// In-memory only (not restored across relaunch — same deliberate scoping as

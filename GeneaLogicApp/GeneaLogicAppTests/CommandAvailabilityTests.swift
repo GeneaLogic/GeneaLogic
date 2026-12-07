@@ -152,6 +152,9 @@ import Testing
         #expect(ArchiveCommand.acceptSuggestion.ignoresKeyRepeat)
         #expect(ArchiveCommand.declineSuggestion.ignoresKeyRepeat)
         #expect(!ArchiveCommand.refreshReview.ignoresKeyRepeat)
+        // The selection moves on after a delete, so a held ⌘⌫ would trash a run (#116).
+        #expect(ArchiveCommand.deleteArtifact.ignoresKeyRepeat)
+        #expect(ArchiveCommand.deletePerson.ignoresKeyRepeat)
     }
 
     // MARK: - Where the selection goes (fork 7)

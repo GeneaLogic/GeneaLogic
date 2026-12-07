@@ -536,11 +536,15 @@ enum ArchiveCommand: Hashable, CaseIterable {
             }.map(\.0))
     }()
 
-    /// Whether a held key runs this command once. Every other key undoes or opens
-    /// something; these two write a human verdict and move to the next row, so a repeat
-    /// would confirm a queue nobody read.
+    /// Whether a held key runs this command once. Review's two write a human verdict and
+    /// move to the next row, so a repeat would confirm a queue nobody read. The two
+    /// deletes do the same since the selection moves on after a delete (89b): a held ⌘⌫
+    /// moved artifact after artifact to the Trash (#116).
     var ignoresKeyRepeat: Bool {
-        self == .acceptSuggestion || self == .declineSuggestion
+        switch self {
+        case .acceptSuggestion, .declineSuggestion, .deleteArtifact, .deletePerson: true
+        default: false
+        }
     }
 
     /// The text-editing action a command's shortcut also means, sent instead when that

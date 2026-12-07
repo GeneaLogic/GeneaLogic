@@ -32,10 +32,15 @@ extension ArchiveModel {
     /// **Release the filter, don't just mask it.** When the debt reaches zero the menus
     /// stop offering the toggle, which is the only way to turn it off, so the state itself
     /// is reset. Left set, it would silently re-collapse the list on the next import, with
-    /// nothing on screen saying why. Run whenever the artifacts or the search's results
-    /// change.
+    /// nothing on screen saying why. Run whenever the artifacts change.
+    ///
+    /// **The archive's debt, not the search's** (#116): a search that matches no
+    /// uncatalogued artifact, a half-typed one included, turned the filter off for good.
+    /// While the filter is on the menus keep offering it, so a search needs no release.
     func releaseUncataloguedFilterIfDone() {
-        if uncataloguedOnly, uncataloguedCount == 0 { uncataloguedOnly = false }
+        if uncataloguedOnly, !artifacts.contains(where: \.isUncatalogued) {
+            uncataloguedOnly = false
+        }
     }
 
     /// Whether Filter has anything to offer: tags to choose, uncatalogued artifacts, or a

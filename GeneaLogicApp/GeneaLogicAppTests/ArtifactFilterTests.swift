@@ -74,4 +74,22 @@ import Testing
         #expect(model.uncataloguedCount == 0)
         #expect(!model.uncataloguedOnly)
     }
+
+    /// A search that matches no uncatalogued artifact leaves the filter on (#116): the
+    /// release is for the archive's debt reaching zero, not the search's.
+    @Test func aSearchWithNoUncataloguedMatchKeepsTheFilter() throws {
+        let (model, root) = try model([
+            ArtifactDraft(title: "Deed", mediaType: .image, sourceAuthorityTier: .vital),
+            ArtifactDraft(title: "Letter", mediaType: .image),
+        ])
+        defer { AppTestSupport.remove(root) }
+        model.uncataloguedOnly = true
+        model.searchText = "Deed"
+        model.applyFilters()
+        #expect(model.uncataloguedCount == 0)
+        #expect(model.uncataloguedOnly)
+        model.searchText = "zzz"
+        model.applyFilters()
+        #expect(model.uncataloguedOnly)
+    }
 }
