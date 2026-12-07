@@ -432,3 +432,25 @@ import Testing
         #expect(rowAfterDeleting("a", before: ["a"], after: [String]()) == nil)
     }
 }
+
+/// #116 — a delete under Uncatalogued Only moves to the next row the sidebar shows, not a
+/// catalogued one it hides.
+@Suite struct RowAfterDeletingUnderAFilterTests {
+    private func artifact(_ id: String, catalogued: Bool) -> ArtifactSummary {
+        ArtifactSummary(
+            uid: ArtifactID(id), title: id, slug: id, mediaType: .image,
+            sourceAuthorityTier: catalogued ? .vital : nil, primaryDate: nil, tags: [],
+            fileCount: 1)
+    }
+
+    @Test func theNextShownRowIsUncatalogued() {
+        let a = artifact("ART-a", catalogued: false)
+        let b = artifact("ART-b", catalogued: true)
+        let c = artifact("ART-c", catalogued: false)
+        let before = ShownArtifacts(displayed: [a, b, c], uncataloguedOnly: true).visible
+        let after = ShownArtifacts(displayed: [b, c], uncataloguedOnly: true).visible
+        #expect(
+            rowAfterDeleting(a.uid, before: before.map(\.uid), after: after.map(\.uid))
+                == c.uid)
+    }
+}
