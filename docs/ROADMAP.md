@@ -79,6 +79,20 @@ issue, and agreed before implementation starts. It names:
 4. **What's explicitly out of scope**, and which slice it belongs to instead.
 5. **How it will be verified** — which tests, whether it needs Linux verification,
    and what the user should hand-test.
+6. **The Mac surface**, for anything a user sees or does — settled with the forks, so it
+   is designed rather than retrofitted (most of the second UI audit was retrofit):
+   - **Commands:** each new verb is an `ArchiveCommand`, and the spec says where it
+     appears: the menu bar, a shortcut, a context menu, the toolbar.
+   - **The keyboard path,** with Full Keyboard Access on and off, and where focus lands
+     after the action.
+   - **What VoiceOver hears:** labels, the row's actions, and an announcement when the
+     result lands away from focus.
+   - **Undo,** and the name the Edit menu gives it.
+   - **What a window restores** after a quit.
+
+   The list grows as the platform work does. **Automation** joins it with App Intents
+   ([#71](https://github.com/GeneaLogic/GeneaLogic/issues/71)): whether the feature is exposed to Shortcuts, Siri and
+   Spotlight.
 
 Then implement the whole spec in one pass. Mid-slice questions that the spec already
 answers should not be re-litigated; genuinely new ones — a fork the spec missed, or
@@ -116,8 +130,8 @@ and the release pipeline produces a signed, notarized, versioned build.
 | 2 | Format stress testing | ✅ done (2026-10-09) |
 | 3 | Go public — slices 72–76 (with 74b) | ✅ done (2026-10-12) |
 | 4 | Triage | ✅ done (2026-10-12) |
-| 5 | **Mac-likeness, second pass** | **now** |
-| 6 | Distribution | |
+| 5 | Mac-likeness, second pass — slices 77–89b | ✅ done (2026-12-07) |
+| 6 | **Distribution** | **now** |
 
 ### Workstream 3 — go public
 
@@ -179,9 +193,15 @@ weighed on its own.
 | [**80**](slices/80-inspector-toolbar-layering.md) | Works around [#9](https://github.com/GeneaLogic/GeneaLogic/issues/9) (inspector and toolbar layering), a SwiftUI bug reported as FB25320177 |
 | [**81–89**](slices/workstream-5-ui-audit.md) | **The audit:** a second UI audit (G1–G24) from the user's notes, a run-through of the sample archive, Apple's HIG and SwiftUI guidance. Its ladder: small ones (81); the menu bar as the command map (82–83); the window's structure (84) and artifact thumbnails (84b); window and document lifecycle (85); a visible trash (86); copy and Quick Look (87); the document icon (88); accessibility: the automated audit (89), then keyboard and VoiceOver (89b) |
 
-The rest of `0.1` is outside the Mac pass, and can go before or between its slices: making
-GeneaLogicKit a SwiftPM URL dependency and quieting its cold build ([#17](https://github.com/GeneaLogic/GeneaLogic/issues/17), [#18](https://github.com/GeneaLogic/GeneaLogic/issues/18), one slice), and
-the bugs [#3](https://github.com/GeneaLogic/GeneaLogic/issues/3), [#4](https://github.com/GeneaLogic/GeneaLogic/issues/4) and [#8](https://github.com/GeneaLogic/GeneaLogic/issues/8).
+**What keeps it Mac-shaped:** the spec's Mac surface (§ *How a slice is specified*),
+the one command source (`ArchiveCommand`), the accessibility audit at each UI slice's
+hand-off, and a UI audit at each milestone's close, the next at `0.2`'s
+([#104](https://github.com/GeneaLogic/GeneaLogic/issues/104)).
+
+**The rest of `0.1`**, outside the Mac pass. **First, the audit in CI**
+([#102](https://github.com/GeneaLogic/GeneaLogic/issues/102)): until it runs on every PR, it runs only when someone
+remembers. Then GeneaLogicKit as a SwiftPM URL dependency with a quiet cold build
+([#17](https://github.com/GeneaLogic/GeneaLogic/issues/17), [#18](https://github.com/GeneaLogic/GeneaLogic/issues/18), one slice), and the open bugs.
 
 ### Workstream 6 — distribution
 

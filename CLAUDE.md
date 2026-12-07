@@ -132,6 +132,10 @@ skill, which wraps this.
 
 ## Conventions
 
+- **A new verb is an `ArchiveCommand`**, never a hand-built button: its menu item,
+  shortcut, context menu, toolbar item and VoiceOver action are all drawn from that one
+  source (slices 82–83b, 89b), and a button that spells its own title drifts from it.
+
 - Model types are `struct`, `Codable`, `Sendable`, value semantics.
 - **In the app, work meant to leave the main actor is `@concurrent`**, never a bare
   `nonisolated async`: the app builds with Approachable Concurrency, which runs that on
