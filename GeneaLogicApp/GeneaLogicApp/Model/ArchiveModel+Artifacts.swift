@@ -272,12 +272,22 @@ extension ArchiveModel {
 
     /// `temporaryCopy(of:in:originalName:)`, from any file the archive holds: a trashed
     /// one's bytes too (slice 87). `id` keeps two same-named files apart.
+    ///
+    /// The name and the id come from a record that may have been written elsewhere, so
+    /// each is reduced to one path component, and nothing is removed or written unless
+    /// the destination is inside `GeneaLogicPreview/` (slice 90, #113).
     func temporaryCopy(of source: URL, id: FileID, originalName: String) -> URL? {
-        let name = originalName.isEmpty ? source.lastPathComponent : originalName
-        let directory = FileManager.default.temporaryDirectory
+        let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("GeneaLogicPreview", isDirectory: true)
-            .appendingPathComponent(id.raw, isDirectory: true)
-        let destination = directory.appendingPathComponent(name)
+        let components = [
+            LocalFileName.component(id.raw, fallback: "file"),
+            LocalFileName.component(originalName, fallback: source.lastPathComponent),
+        ]
+        guard let destination = LocalFileName.url(in: folder, components: components) else {
+            actionError = "Couldn't make a copy of “\(originalName).”"
+            return nil
+        }
+        let directory = destination.deletingLastPathComponent()
         do {
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true)

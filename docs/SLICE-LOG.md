@@ -4623,6 +4623,18 @@ been two slices.
   unzoomed frame, so a zoom is tested by the canvas's accessibility value. **From
   `/code-review`:** Return picks no one until you search or press an arrow; a deleted
   selection moves to the next row, as in Mail.
+- **90 — a file's name stays in the preview folder** (engine and app; no format change;
+  #113). **The invariant:** a name or id from a record becomes a path only through
+  `LocalFileName` (`GeneaLogicArchive`): one component per value (`/` → `:`, NUL
+  dropped, empty/`.`/`..` fall back), and a destination that isn't exactly the folder
+  plus those components is refused before anything is removed or written. It sits in the
+  engine, not the app, because drag-out (#16), export to Finder (#93), a GEDCOM bundle
+  (#76) and an iOS app will all write files under the user's names. **Two naming rules,
+  by purpose:** `Slug.sanitize` is portable (inside the archive, any platform);
+  `LocalFileName` is faithful (on this machine). **Gotcha:** #113 said to strip `:` as
+  well, but `:` is how a POSIX name holds Finder's `/`, so `1/2 scan.jpg` arrives as
+  `1:2 scan.jpg`; stripping it renames real files, and writing `/` as `:` shows the
+  record's own name in Finder.
 
 ## Carryovers and parked work
 
