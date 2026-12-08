@@ -25,21 +25,26 @@ public enum LocalFileName {
     /// `folder` with `components` appended, or `nil` unless the result is exactly that:
     /// each component one level down, none of them `..`, `.` or empty, none holding a
     /// `/`. The check behind `component(_:fallback:)`, so a later change to the reduction
-    /// can't quietly let a write escape `folder`.
+    /// can't quietly let a write leave `folder`.
+    ///
+    /// **The check is lexical.** It reads no disk, so it doesn't see symbolic links: a
+    /// component that already exists as a link to elsewhere passes, and a write through
+    /// it follows the link. A consumer writing into a folder it doesn't own (a drag to
+    /// Finder, an export) checks what it created, as well.
     public static func url(in folder: URL, components: [String]) -> URL? {
         guard !components.isEmpty,
             components.allSatisfy({ reduced($0) == $0 })
         else { return nil }
+        // The result is built from the standardized base and is not standardized again:
+        // on Darwin, standardizing drops a leading `/private` only from a path that
+        // exists, so a destination not yet written would never match its folder.
         let base = folder.standardizedFileURL
         var result = base
         for component in components {
             result.appendPathComponent(component)
         }
-        let standardized = result.standardizedFileURL
-        guard standardized.pathComponents == base.pathComponents + components else {
-            return nil
-        }
-        return standardized
+        guard result.pathComponents == base.pathComponents + components else { return nil }
+        return result
     }
 
     private static func reduced(_ name: String) -> String? {

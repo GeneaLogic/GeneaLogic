@@ -4635,6 +4635,11 @@ been two slices.
   well, but `:` is how a POSIX name holds Finder's `/`, so `1/2 scan.jpg` arrives as
   `1:2 scan.jpg`; stripping it renames real files, and writing `/` as `:` shows the
   record's own name in Finder.
+  **From `/code-review`:** standardizing drops `/private` only from a path that exists,
+  so the result is built from the standardized base and not standardized again; the
+  check is lexical (it doesn't see a link already on disk), and says so; a source that
+  is a symbolic link isn't copied. The engine's own joins of a record's `path` and
+  `uid` are #120.
 
 ## Carryovers and parked work
 

@@ -47,6 +47,16 @@ import Testing
         #expect(odd.lastPathComponent == "a?b#c%20 1:2.jpg")
     }
 
+    /// On Darwin, standardizing drops `/private` only from a path that exists, so a
+    /// destination not yet written must still match a folder under `/private`.
+    @Test func aFolderUnderPrivateTakesANewDestination() throws {
+        let folder = URL(fileURLWithPath: "/private/var/tmp", isDirectory: true)
+        let name = "never-written-\(UUID().uuidString)"
+        let url = try #require(LocalFileName.url(in: folder, components: ["FIL-1", name]))
+        #expect(url.lastPathComponent == name)
+        #expect(url.deletingLastPathComponent().lastPathComponent == "FIL-1")
+    }
+
     @Test(arguments: [
         ["..", "x"],
         ["FIL-1", ".."],

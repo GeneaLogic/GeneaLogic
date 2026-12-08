@@ -196,6 +196,24 @@ import Testing
         #expect(model.actionError == nil)
     }
 
+    /// A file the archive holds as a symbolic link isn't copied: the copy would still be
+    /// a link, and the app it went to would edit the target (slice 90).
+    @Test func aLinkedFileIsntCopied() throws {
+        let (model, root) = try AppTestSupport.makeModel()
+        defer { AppTestSupport.remove(root) }
+        let scratch = root.deletingLastPathComponent()
+        let target = scratch.appendingPathComponent("target-\(UUID().uuidString).txt")
+        try Data("elsewhere".utf8).write(to: target)
+        defer { try? FileManager.default.removeItem(at: target) }
+        let link = scratch.appendingPathComponent("link-\(UUID().uuidString).txt")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        defer { try? FileManager.default.removeItem(at: link) }
+
+        #expect(
+            model.temporaryCopy(of: link, id: FileID("FIL-link"), originalName: "scan.jpg") == nil)
+        #expect(model.actionError?.contains("“scan.jpg” is a link") == true)
+    }
+
     /// A row's Quick Look asks about its own artifact: it runs with nothing selected.
     @Test func aRowsQuickLookDoesntNeedTheSelection() async throws {
         let (model, root) = try AppTestSupport.makeModel()
