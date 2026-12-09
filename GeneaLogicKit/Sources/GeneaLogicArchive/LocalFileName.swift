@@ -14,17 +14,18 @@ import Foundation
 public enum LocalFileName {
     /// `name` as one path component. `/` becomes `:`, which Finder shows as `/`, so the
     /// file appears under exactly the name given; `:` itself is how such a name is stored,
-    /// and stays. NUL is dropped. An empty result, `.` or `..` gives `fallback`, reduced
-    /// the same way, and `file` if that is no good either. Nothing else changes: a
-    /// leading dot, spaces and non-ASCII are legitimate. Length isn't bounded; a name the
+    /// and stays. NUL is dropped, and so are leading dots: a name that starts with one is
+    /// invisible in Finder, which won't paste it (slice 90's hand-test). An empty result
+    /// gives `fallback`, reduced the same way, and `file` if that is empty too. Nothing
+    /// else changes: spaces and non-ASCII are legitimate. Length isn't bounded; a name the
     /// file system can't hold fails at the write, which reports it.
     public static func component(_ name: String, fallback: String) -> String {
         reduced(name) ?? reduced(fallback) ?? "file"
     }
 
     /// `folder` with `components` appended, or `nil` unless the result is exactly that:
-    /// each component one level down, none of them `..`, `.` or empty, none holding a
-    /// `/`. The check behind `component(_:fallback:)`, so a later change to the reduction
+    /// each component one level down, none of them empty, starting with a dot or holding
+    /// a `/`. The check behind `component(_:fallback:)`, so a later change to the reduction
     /// can't quietly let a write leave `folder`.
     ///
     /// **The check is lexical.** It reads no disk, so it doesn't see symbolic links: a
@@ -57,6 +58,7 @@ public enum LocalFileName {
             default: result.unicodeScalars.append(scalar)
             }
         }
-        return result.isEmpty || result == "." || result == ".." ? nil : result
+        let visible = String(result.drop { $0 == "." })
+        return visible.isEmpty ? nil : visible
     }
 }

@@ -27,10 +27,14 @@ in the engine or CLI uses `originalName` as a path today: the engine names files
    *This departs from #113*, which says to strip `:` too. *The alternative:* `/` → `-`
    (and leave `:`), which is plainer but shows a different name from the record's.
    **Agreed: `/` → `:`.**
-2. **What else the reduction does.** NUL is dropped (a path can't hold it). An empty
-   result, `.` or `..` falls back to `source.lastPathComponent`, and if that is one of
-   those too, to `file`. Nothing else changes: a leading dot, spaces and non-ASCII
-   names are legitimate. A name too long for the file system isn't truncated: the copy
+2. **What else the reduction does.** NUL is dropped (a path can't hold it), and so are
+   leading dots, which also takes care of `.` and `..`. An empty result falls back to
+   `source.lastPathComponent`, and if that is empty too, to `file`. Nothing else
+   changes: spaces and non-ASCII names are legitimate. *Changed at the hand-test
+   (2026-12-09):* the spec kept a leading dot, but `../../escape-check.txt` became
+   `..:..:escape-check.txt`, which Finder treats as invisible and refuses to paste. A
+   copy the user can't see is broken for every consumer, and a real file in an archive
+   is unlikely to start with a dot (`Slug` already strips them). A name too long for the file system isn't truncated: the copy
    fails and says so through `actionError`, as any failed copy does today. A real
    `originalName` came from a file-system name, so only a hostile one can be too long.
 3. **The id directory gets the same reduction** *(agreed)*. Two hostile ids that
@@ -78,7 +82,7 @@ reduced name. The accessibility audit isn't needed at hand-off: no view changes.
 
 - **Engine tests** (`swift test`, and Linux):
   - the reduction, on a table: `../../escape.txt`, `a/b.jpg` → `a:b.jpg`, `1:2.jpg`
-    unchanged, `.`, `..`, empty, a NUL, `.hidden` unchanged, and a fallback that is
+    unchanged, `.`, `..`, empty, a NUL, `.hidden` → `hidden`, and a fallback that is
     itself `..`;
   - the containment check accepts reduced components and refuses `..`, `a/b` and an
     empty component.

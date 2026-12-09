@@ -11,9 +11,10 @@ import Testing
         ("a/b.jpg", "a:b.jpg"),
         // Finder's `1/2 scan.jpg` as it is stored: left as it is.
         ("1:2 scan.jpg", "1:2 scan.jpg"),
-        ("../../escape.txt", "..:..:escape.txt"),
+        ("../../escape.txt", ":..:escape.txt"),
         ("/etc/passwd", ":etc:passwd"),
-        (".hidden", ".hidden"),
+        (".hidden", "hidden"),
+        ("...", "fallback.pdf"),
         ("a\0b.txt", "ab.txt"),
         ("Brief an Großmutter.pdf", "Brief an Großmutter.pdf"),
         ("a?b#c%20.jpg", "a?b#c%20.jpg"),
@@ -40,7 +41,7 @@ import Testing
         #expect(
             url.deletingLastPathComponent().deletingLastPathComponent()
                 == folder.standardizedFileURL)
-        #expect(url.lastPathComponent == "..:..:escape.txt")
+        #expect(url.lastPathComponent == ":..:escape.txt")
 
         let odd = try #require(
             LocalFileName.url(in: folder, components: ["FIL-1", "a?b#c%20 1:2.jpg"]))
@@ -63,6 +64,7 @@ import Testing
         ["FIL-1", "."],
         ["FIL-1", ""],
         ["FIL-1", "a/b"],
+        ["FIL-1", ".hidden"],
         ["../..", "x"],
         ["a\0b"],
         [],

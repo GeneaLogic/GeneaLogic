@@ -4625,8 +4625,8 @@ been two slices.
   selection moves to the next row, as in Mail.
 - **90 — a file's name stays in the preview folder** (engine and app; no format change;
   #113). **The invariant:** a name or id from a record becomes a path only through
-  `LocalFileName` (`GeneaLogicArchive`): one component per value (`/` → `:`, NUL
-  dropped, empty/`.`/`..` fall back), and a destination that isn't exactly the folder
+  `LocalFileName` (`GeneaLogicArchive`): one component per value (`/` → `:`, NUL and
+  leading dots dropped, empty falls back), and a destination that isn't exactly the folder
   plus those components is refused before anything is removed or written. It sits in the
   engine, not the app, because drag-out (#16), export to Finder (#93), a GEDCOM bundle
   (#76) and an iOS app will all write files under the user's names. **Two naming rules,
@@ -4639,7 +4639,8 @@ been two slices.
   so the result is built from the standardized base and not standardized again; the
   check is lexical (it doesn't see a link already on disk), and says so; a source that
   is a symbolic link isn't copied. The engine's own joins of a record's `path` and
-  `uid` are #120.
+  `uid` are #120. **From the hand-test:** a leading dot was kept as legitimate, but a
+  dot-led copy is invisible and Finder refuses to paste it, so leading dots go too.
 
 ## Carryovers and parked work
 

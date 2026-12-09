@@ -190,7 +190,7 @@ import Testing
 
         let preview = temporary.appendingPathComponent("GeneaLogicPreview", isDirectory: true)
             .standardizedFileURL
-        #expect(copy.pathComponents == preview.pathComponents + ["..:x", "..:\(target)"])
+        #expect(copy.pathComponents == preview.pathComponents + [":x", ":\(target)"])
         #expect(try Data(contentsOf: copy) == Data("hostile".utf8))
         #expect(try Data(contentsOf: sentinel) == Data("keep".utf8))
         #expect(model.actionError == nil)

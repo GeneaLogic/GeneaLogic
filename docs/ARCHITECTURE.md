@@ -372,9 +372,9 @@ the rules.
   handed to another app, or a file exported to Finder, should keep `originalName` as
   the user knows it, so `Slug`'s portable rule doesn't fit. `LocalFileName` reduces a
   name to one path component on this machine (`/` becomes `:`, which Finder shows as
-  `/`; NUL is dropped; an empty name, `.` or `..` falls back), and builds the
-  destination only if, as a path, it lands exactly where asked (the check is lexical:
-  it doesn't see a symbolic link already on disk). `originalName` comes from records
+  `/`; NUL and leading dots, which Finder hides, are dropped; an empty name falls
+  back), and builds the destination only if, as a path, it lands exactly where asked
+  (the check is lexical: it doesn't see a symbolic link already on disk). `originalName` comes from records
   written elsewhere, so any consumer that turns it into a path goes through it.
 - **No silent overwrite.** Disambiguation is deterministic (`-2`, `-3`, … or a short
   content hash). Replacing an existing file happens only when the app explicitly
