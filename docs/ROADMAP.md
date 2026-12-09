@@ -211,7 +211,8 @@ Terminal, which breaks the agent-drives-the-CLI case 47 was built for.
 so the rest of `0.1` fills the wait. *Settled 2026-12-07.*
 
 1. **[#113](https://github.com/GeneaLogic/GeneaLogic/issues/113) first:** a file's name can take its temporary copy outside the preview
-   folder, which can reach the open archive.
+   folder, which can reach the open archive. Then [#120](https://github.com/GeneaLogic/GeneaLogic/issues/120), the engine's side of it: a
+   record's file `path` or `uid` can point outside its folder.
 2. **Decide enrollment ([#66](https://github.com/GeneaLogic/GeneaLogic/issues/66)) straight after.** Showing "GeneaLogic" as the developer
    needs a D-U-N-S number, which takes weeks, and every signed build waits on
    membership, so deciding early starts the clock.
