@@ -368,6 +368,14 @@ the rules.
   leading dots, and trailing dots/spaces are stripped/replaced; length limits are
   enforced; Windows reserved device names are avoided (in case Windows is ever a
   target). Rejection happens *before* any write, never after.
+- **Writing a file out under its user's name is a different rule** (slice 90). A copy
+  handed to another app, or a file exported to Finder, should keep `originalName` as
+  the user knows it, so `Slug`'s portable rule doesn't fit. `LocalFileName` reduces a
+  name to one path component on this machine (`/` becomes `:`, which Finder shows as
+  `/`; NUL and leading dots, which Finder hides, are dropped; an empty name falls
+  back), and builds the destination only if, as a path, it lands exactly where asked
+  (the check is lexical: it doesn't see a symbolic link already on disk). `originalName` comes from records
+  written elsewhere, so any consumer that turns it into a path goes through it.
 - **No silent overwrite.** Disambiguation is deterministic (`-2`, `-3`, … or a short
   content hash). Replacing an existing file happens only when the app explicitly
   targets that file by its `uid`.
