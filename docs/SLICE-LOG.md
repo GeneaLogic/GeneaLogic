@@ -4657,7 +4657,11 @@ been two slices.
   one grapheme that `contains("/")` misses, and the file system still splits on it.
   Slice 62's generators drew ids and paths from any string, so they now draw components.
   Conclusion uids were already safe: spec §2 loads one only from `<uid>.json`. A payload
-  file that is a symbolic link is #122.
+  file that is a symbolic link is #122. **From `/code-review`:** a new decode rule can
+  refuse a preserved copy the index kept before the rule (the bump carries v7's live
+  rows in as copies), so a repair is offered only from a copy that decodes, and a carried
+  row that doesn't keeps an earlier one; a uid handed to Restore is checked before
+  anything is read from `.trash/`.
 
 ## Carryovers and parked work
 
