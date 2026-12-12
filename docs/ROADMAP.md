@@ -213,9 +213,14 @@ so the rest of `0.1` fills the wait. *Settled 2026-12-07.*
 1. **[#113](https://github.com/GeneaLogic/GeneaLogic/issues/113) first:** a file's name can take its temporary copy outside the preview
    folder, which can reach the open archive. Then [#120](https://github.com/GeneaLogic/GeneaLogic/issues/120), the engine's side of it: a
    record's file `path` or `uid` can point outside its folder.
-2. **Decide enrollment ([#66](https://github.com/GeneaLogic/GeneaLogic/issues/66)) straight after.** Showing "GeneaLogic" as the developer
-   needs a D-U-N-S number, which takes weeks, and every signed build waits on
-   membership, so deciding early starts the clock.
+2. **Enrollment ([#66](https://github.com/GeneaLogic/GeneaLogic/issues/66)): individual.** *Settled 2026-12-12.* Showing "GeneaLogic" as
+   the developer would need a legal entity and a D-U-N-S number, and a DMG barely shows
+   the name anyway: it is in the signature, not the first-launch dialog. Membership
+   sits on an Apple Account used for nothing else, so the credentials CI holds reach
+   nothing personal. **Revisit** if a second maintainer needs to sign releases, or if
+   GeneaLogic runs a hosted service that holds other people's data. Then convert the
+   membership to an organization rather than moving the app to a new team: the Team
+   ID is in every signature and App Group identifier, and converting keeps it.
 3. **While enrollment is pending,** the work that needs no certificate:
    - **The bugs, by consequence:** [#109](https://github.com/GeneaLogic/GeneaLogic/issues/109) (⌘⌫ in a text field), [#110](https://github.com/GeneaLogic/GeneaLogic/issues/110) (Review's
      decision guard), [#114](https://github.com/GeneaLogic/GeneaLogic/issues/114) (archive access), [#111](https://github.com/GeneaLogic/GeneaLogic/issues/111) then [#63](https://github.com/GeneaLogic/GeneaLogic/issues/63) (Review's cost;
