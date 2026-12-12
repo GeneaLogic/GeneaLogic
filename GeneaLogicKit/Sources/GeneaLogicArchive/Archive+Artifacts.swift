@@ -208,7 +208,8 @@ extension Archive {
                     againstNormalized: taken, alsoTaken: isOccupiedOnDisk)
                 : preferred
 
-            let directory = ArchiveLayout.artifactDirectory(in: rootURL, slug: slug)
+            let directory = try ArchiveLayout.contained(
+                in: ArchiveLayout.artifactsDirectory(in: rootURL), slug)
             try FileManager.default.createDirectory(
                 at: directory.deletingLastPathComponent(), withIntermediateDirectories: true)
             // The record comes back by rename, never through `writeAuthoredData`,

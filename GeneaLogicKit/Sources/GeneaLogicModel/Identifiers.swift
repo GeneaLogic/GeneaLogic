@@ -17,9 +17,18 @@ public protocol RecordID:
 }
 
 extension RecordID {
+    /// Refuses an id that isn't one path component (slice 91): an artifact's or file's
+    /// `uid` names its `.trash/<uid>/` folder, so `ART-../../x` would send a delete
+    /// outside the archive. Every id gets the rule, references included, so one place
+    /// holds it; spec §4's full `PREFIX-UUIDv7` shape stays a writer rule.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
-        self.init(try container.decode(String.self))
+        let raw = try container.decode(String.self)
+        guard PathComponent.isSafe(raw) else {
+            throw DecodingError.dataCorruptedError(
+                in: container, debugDescription: PathComponent.outsideFolder)
+        }
+        self.init(raw)
     }
 
     public func encode(to encoder: any Encoder) throws {

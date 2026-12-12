@@ -37,6 +37,29 @@ enum ArchiveLayout {
         artifactsDirectory(in: root).appendingPathComponent(slug, isDirectory: true)
     }
 
+    /// `folder` plus `components`, or `pathOutsideFolder` unless each is one path
+    /// component and the result is exactly `folder` and them (slice 91, fork 4).
+    ///
+    /// The joins that **move or delete** go through this: the trash folder from a
+    /// `uid`, an artifact folder from a restored slug, a file from its entry's `path`.
+    /// Decoding already refuses a record holding such a value; this is there so a later
+    /// change to decoding can't quietly reopen it. Reads rely on decoding alone. The
+    /// check is lexical, like `LocalFileName.url(in:components:)`, so it doesn't see a
+    /// symbolic link (#122).
+    static func contained(in folder: URL, _ components: String...) throws -> URL {
+        var result = folder
+        for component in components {
+            guard PathComponent.isSafe(component) else {
+                throw ArchiveError.pathOutsideFolder(component)
+            }
+            result.appendPathComponent(component)
+        }
+        guard result.pathComponents == folder.pathComponents + components else {
+            throw ArchiveError.pathOutsideFolder(components.joined(separator: "/"))
+        }
+        return result
+    }
+
     /// The manifest-form path (relative to the archive root) of a file in an artifact's
     /// folder. Derived from `artifactDirectory(in:slug:)` rather than spelled out, so the
     /// two can't drift apart.

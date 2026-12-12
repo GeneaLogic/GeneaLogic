@@ -299,6 +299,10 @@ extension Archive {
     private func quarantineDamagedFile(at url: URL, uid: String) throws -> String? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
 
+        // The uid names the kept file, so it is held to the rule the trash's is
+        // (slice 91, fork 4). It came from a copy the engine wrote, so this is the
+        // check behind decoding, not the gate.
+        guard PathComponent.isSafe(uid) else { throw ArchiveError.pathOutsideFolder(uid) }
         let directory = ArchiveLayout.damagedDirectory(in: rootURL)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 

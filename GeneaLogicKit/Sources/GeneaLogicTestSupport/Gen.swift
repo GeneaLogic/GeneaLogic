@@ -55,6 +55,27 @@ public enum Gen {
         return (0..<words).map { _ in word(&rng) }.joined(separator: " ")
     }
 
+    /// A `string` the format allows where the engine joins it into a path: one path
+    /// component (slice 91), and not the reserved `record.json`. Draws until one
+    /// passes, so the hostile strings that are legal components (RTL, NFD, ZWJ, the
+    /// long ones) still turn up.
+    public static func pathComponent(_ rng: inout SeededGenerator) -> String {
+        while true {
+            let candidate = string(&rng)
+            if PathComponent.isSafe(candidate)
+                && !PathComponent.isReservedInArtifactFolder(candidate)
+            {
+                return candidate
+            }
+        }
+    }
+
+    /// A manifest entry's path: one to three `pathComponent`s joined by `/`.
+    public static func relativePath(_ rng: inout SeededGenerator) -> String {
+        (0..<Int.random(in: 1...3, using: &rng)).map { _ in pathComponent(&rng) }
+            .joined(separator: "/")
+    }
+
     // MARK: - Dates
 
     /// EDTF and plain ISO forms the spec (§3) says a date field may hold. Stored
@@ -85,7 +106,8 @@ public enum Gen {
     // MARK: - Identifiers and checksums
 
     /// A type-prefixed UUIDv7-shaped id, e.g. `PER-018f3c9a-7b2e-7c41-9e3a-2b1c4d5e6f70`.
-    /// Shaped like the engine's, not minted by it — the model accepts any string.
+    /// Shaped like the engine's, not minted by it — the model accepts any single path
+    /// component (slice 91).
     public static func recordID<ID: RecordID>(_ rng: inout SeededGenerator, prefix: String)
         -> ID
     {

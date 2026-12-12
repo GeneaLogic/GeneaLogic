@@ -66,7 +66,7 @@ extension FileEntry: Arbitrary {
     public static func arbitrary(_ rng: inout SeededGenerator) -> FileEntry {
         FileEntry(
             uid: Gen.recordID(&rng, prefix: "FIL"),
-            path: Gen.string(&rng),
+            path: Gen.pathComponent(&rng),
             originalName: Gen.string(&rng),
             role: Gen.closed(&rng),
             format: Gen.string(&rng),
@@ -249,7 +249,8 @@ extension Dismissal: Arbitrary {
 extension ManifestEntry: Arbitrary {
     public static func arbitrary(_ rng: inout SeededGenerator) -> ManifestEntry {
         ManifestEntry(
-            path: Gen.string(&rng), sha256: Gen.sha256(&rng), byteLength: Gen.byteLength(&rng))
+            path: Gen.relativePath(&rng), sha256: Gen.sha256(&rng),
+            byteLength: Gen.byteLength(&rng))
     }
 }
 
@@ -268,7 +269,7 @@ extension ArtifactTrashInfo: Arbitrary {
         ArtifactTrashInfo(
             uid: Gen.recordID(&rng, prefix: "ART"),
             title: Gen.string(&rng),
-            originalSlug: Gen.string(&rng))
+            originalSlug: Gen.pathComponent(&rng))
     }
 }
 

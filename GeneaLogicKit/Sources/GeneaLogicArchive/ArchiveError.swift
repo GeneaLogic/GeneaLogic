@@ -93,6 +93,11 @@ public enum ArchiveError: Error, Equatable, CustomStringConvertible {
     /// a logic error silently producing a colliding path.
     case nameCollisionWithReserved(String)
 
+    /// A value from a record would have taken a move or delete outside its folder
+    /// (slice 91, fork 4). Decoding refuses such a record first, so this is the check
+    /// behind that rule: **nothing was moved.**
+    case pathOutsideFolder(String)
+
     /// `repair()` was invoked — it is a flagged stub in Phase 1 (see its doc comment).
     case repairNotImplemented
 
@@ -269,6 +274,8 @@ public enum ArchiveError: Error, Equatable, CustomStringConvertible {
             return "Cannot read source file at \(url.path)."
         case .nameCollisionWithReserved(let name):
             return "Generated name '\(name)' collides with a reserved name."
+        case .pathOutsideFolder(let value):
+            return "'\(value)' would lead outside its folder, so nothing was moved."
         case .repairNotImplemented:
             return "Archive.repair() is not implemented in Phase 1 (stub)."
         case .recordDriftedOnDisk(let path):

@@ -98,7 +98,13 @@ final class ArchiveIndex {
     /// replaced file's copies are carried into the new one**, its live rows
     /// included (`carryPreservedCopies(from:)`), so a future bump keeps them as a
     /// same-schema rebuild does.
-    static let schemaVersion: Int32 = 7
+    ///
+    /// **v8** changes no table (slice 91, fork 5). Decoding now refuses a record whose
+    /// `uid`, file `path` or trash slug would leave its folder, and the index serves
+    /// some of those values from its own columns without decoding (`file.path` in
+    /// `allPayloadFiles()`, for one). The bump makes a cache built before the rule
+    /// rebuild once from records read under it.
+    static let schemaVersion: Int32 = 8
 
     private let db: SQLiteDatabase
 

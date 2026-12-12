@@ -42,6 +42,19 @@ public struct ManifestEntry: Codable, Sendable, Equatable {
         self.sha256 = sha256
         self.byteLength = byteLength
     }
+
+    /// The synthesized decoder, plus slice 91's rule for `path`: relative, and every
+    /// component one path component. Only the engine writes these entries, so one that
+    /// leaves the root has no legitimate origin, and the manifest refuses to decode
+    /// like any other corrupt one.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        path = try PathComponent.decode(
+            .path, in: container, where: PathComponent.isSafeRelativePath,
+            otherwise: PathComponent.outsideFolder)
+        sha256 = try container.decode(String.self, forKey: .sha256)
+        byteLength = try container.decode(Int64.self, forKey: .byteLength)
+    }
 }
 
 // MARK: - Manifest
