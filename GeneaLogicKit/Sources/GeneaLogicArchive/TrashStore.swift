@@ -153,7 +153,7 @@ enum TrashStore {
     /// hidden name is one step that every listing skips; the open after a crash
     /// finishes the delete.
     static func purge(uid: String, in root: URL) throws {
-        let entryDir = ArchiveLayout.trashEntryDirectory(in: root, uid: uid)
+        let entryDir = try checkedEntryDirectory(uid: uid, in: root)
         guard FileManager.default.fileExists(atPath: entryDir.path) else { return }
         let doomed = ArchiveLayout.trashDirectory(in: root)
             .appendingPathComponent("\(purgingPrefix)\(uid)-\(UUID().uuidString)")
@@ -245,9 +245,11 @@ enum TrashStore {
                     !arriving(recordPath(slug: slug))
                 else { continue }
                 if hasPayload {
-                    let destination = ArchiveLayout.artifactDirectory(in: root, slug: slug)
-                        .appendingPathComponent(claimed.path)
-                    guard !fm.fileExists(atPath: destination.path),
+                    guard
+                        let destination = try? ArchiveLayout.contained(
+                            in: ArchiveLayout.artifactDirectory(in: root, slug: slug),
+                            claimed.path),
+                        !fm.fileExists(atPath: destination.path),
                         (try? fm.moveItem(at: payload, to: destination)) != nil
                     else { continue }
                     WriteCheckpoint.reached("moved", at: destination)
@@ -259,8 +261,23 @@ enum TrashStore {
 
     // MARK: - Internals
 
+    /// `.trash/<uid>/`, checked before anything is removed or moved there (slice 91,
+    /// fork 4). Every stash starts by resetting it, and a purge removes it, so this is
+    /// the one gate both pass.
+    private static func checkedEntryDirectory(uid: String, in root: URL) throws -> URL {
+        try ArchiveLayout.contained(in: ArchiveLayout.trashDirectory(in: root), uid)
+    }
+
+    /// `.trash/<uid>/payload`, checked: a restore moves it into `artifacts/`, so
+    /// the uid it was handed (from a caller, not a decoded record) is held to the
+    /// rule before anything is read or moved (slice 91, `/code-review`).
+    static func checkedPayloadURL(uid: String, in root: URL) throws -> URL {
+        try checkedEntryDirectory(uid: uid, in: root)
+            .appendingPathComponent(ArchiveLayout.trashPayloadName)
+    }
+
     private static func resetEntryDirectory(uid: String, in root: URL) throws {
-        let entryDir = ArchiveLayout.trashEntryDirectory(in: root, uid: uid)
+        let entryDir = try checkedEntryDirectory(uid: uid, in: root)
         try purge(uid: uid, in: root)
         try FileManager.default.createDirectory(at: entryDir, withIntermediateDirectories: true)
         WriteCheckpoint.reached("created", at: entryDir)

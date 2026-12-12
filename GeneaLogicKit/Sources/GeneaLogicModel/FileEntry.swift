@@ -55,4 +55,21 @@ public struct FileEntry: Codable, Sendable, Equatable {
         self.byteLength = byteLength
         self.sha256 = sha256
     }
+
+    /// The synthesized decoder, plus slice 91's rule for `path`: one path component, and
+    /// not the reserved `record.json`. Detach moves the file `path` names into the
+    /// trash, so `../other/record.json` would take another artifact's record with it.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try container.decode(FileID.self, forKey: .uid)
+        path = try PathComponent.decode(
+            .path, in: container,
+            where: { PathComponent.isSafe($0) && !PathComponent.isReservedInArtifactFolder($0) },
+            otherwise: PathComponent.outsideFolder)
+        originalName = try container.decode(String.self, forKey: .originalName)
+        role = try container.decode(FileRole.self, forKey: .role)
+        format = try container.decode(String.self, forKey: .format)
+        byteLength = try container.decode(Int64.self, forKey: .byteLength)
+        sha256 = try container.decode(String.self, forKey: .sha256)
+    }
 }

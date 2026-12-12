@@ -65,6 +65,17 @@ public struct ArtifactTrashInfo: Codable, Sendable, Equatable {
         self.title = title
         self.originalSlug = originalSlug
     }
+
+    /// The synthesized decoder, plus slice 91's rule for `originalSlug`: Restore moves
+    /// the payload to `artifacts/<originalSlug>`, so it must be one path component.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try container.decode(ArtifactID.self, forKey: .uid)
+        title = try container.decode(String.self, forKey: .title)
+        originalSlug = try PathComponent.decode(
+            .originalSlug, in: container, where: PathComponent.isSafe,
+            otherwise: PathComponent.outsideFolder)
+    }
 }
 
 /// Restore/display info for a trashed *file*: enough to list it in a Trash UI and to

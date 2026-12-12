@@ -4641,6 +4641,27 @@ been two slices.
   is a symbolic link isn't copied. The engine's own joins of a record's `path` and
   `uid` are #120. **From the hand-test:** a leading dot was kept as legitimate, but a
   dot-led copy is invisible and Finder refuses to paste it, so leading dots go too.
+- **91 — a record's paths stay in the archive** (model and engine; **reader-side format
+  rule**, spec §2, §4, §5, §6.1.1; #120). **The invariant:** a value the engine joins into
+  a path is refused at decode unless it is one path component (`PathComponent`: not
+  empty, `.` or `..`, no `/` or NUL): every id and id reference, a file entry's `path`
+  (nor `record.json` under case-fold + NFC), a trash entry's `originalSlug`, and each
+  component of a manifest entry's `path`. A refused record is unreadable (slice 55's
+  channel, repairable by 59); a refused manifest entry refuses the open, as any corrupt
+  manifest does. Behind it, `ArchiveLayout.contained` checks the joins that move or
+  delete, and the index went to v8 so a cache built before the rule rebuilds. **Why at
+  decode:** ~40 joins, each needing its own answer for "refused"; one rule at decode
+  covers the app, `genea` and the server. **Containment, not tidiness:** leading dots,
+  `:` and `\` pass, and the `PREFIX-UUIDv7` shape stays a writer rule (tests use
+  `PER-1`). **Gotcha:** check by scalar, not `Character`: `/` plus a combining mark is
+  one grapheme that `contains("/")` misses, and the file system still splits on it.
+  Slice 62's generators drew ids and paths from any string, so they now draw components.
+  Conclusion uids were already safe: spec §2 loads one only from `<uid>.json`. A payload
+  file that is a symbolic link is #122. **From `/code-review`:** a new decode rule can
+  refuse a preserved copy the index kept before the rule (the bump carries v7's live
+  rows in as copies), so a repair is offered only from a copy that decodes, and a carried
+  row that doesn't keeps an earlier one; a uid handed to Restore is checked before
+  anything is read from `.trash/`.
 
 ## Carryovers and parked work
 

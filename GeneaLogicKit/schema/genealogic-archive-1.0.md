@@ -52,7 +52,8 @@ file *names* are non-authoritative friendly slugs; identity always lives in a re
   .trash/                            recoverable deleted items (rebuildable space); not authoritative; may be absent
     <uid>/                           <uid> is the item's own uid — ART-… for an artifact, FIL-… for a detached file
       payload                        the deleted item's bytes: an artifact folder, or a single file (absent if the bytes were already gone)
-      deletion.json                  what was deleted + restore info (kind-discriminated: artifact vs. file)
+      deletion.json                  what was deleted + restore info (kind-discriminated: artifact vs. file);
+                                     an artifact's `originalSlug` is held to §4's rule, or the entry is not read
   .damaged/                          quarantined originals; not authoritative; may be absent
     <uid>-<timestamp>.json           a record file as it was found, set aside by a repair that replaced it
 ```
@@ -127,6 +128,11 @@ it alone and let the owning implementation rebuild it.
   (The reference implementation models these as distinct types but they serialize as
   plain JSON strings.)
 - `uid` is minted once and never reused for a different record.
+- **A reader MUST refuse a `uid`, or a reference to one, that is not exactly one path
+  component**: empty, `.`, `..`, or holding `/` or NUL. A `uid` names folders and files
+  (`.trash/<uid>/`, `conclusions/<kind>/<uid>.json`), so such a value would lead outside
+  its folder. The record holding it does not load and is reported as unreadable. This
+  is the reader's floor, not the `PREFIX-UUIDv7` shape above, which a writer keeps.
 - Globally (across archives) a record's identity is the pair
   `(manifest.archiveUID, uid)`. Cross-archive references MUST be namespaced by the
   source archive's UID or a resolvable URI; a bare local `uid` is only meaningful
@@ -145,7 +151,10 @@ it alone and let the owning implementation rebuild it.
 | `files` | array | Integrity manifest; one entry per file in the archive. |
 
 Each `files[]` entry: `path` (relative to archive root), `sha256` (hex), `byteLength`
-(integer). This is the archive-wide, tool-verifiable integrity surface (BagIt-flavored).
+(integer). A `path` is one or more components joined by `/`, each held to §4's rule for
+a `uid`; one that starts with `/` or holds an empty, `.` or `..` component leads outside
+the archive, and a reader MUST refuse the manifest that holds it, as it refuses any
+manifest it cannot decode. This is the archive-wide, tool-verifiable integrity surface (BagIt-flavored).
 Per-file `.sha256` sidecars are **not** used; checksums live here and in each
 `record.json` file entry.
 
@@ -301,6 +310,11 @@ only, never used to locate), `role` (closed vocab: `preservation-master`/`access
 A writer MUST assign `path` itself (never trusting the incoming basename), guarantee
 uniqueness within the artifact folder under **case-folding + Unicode NFC**, sanitize
 unsafe characters, and never silently overwrite.
+
+A reader MUST refuse a `path` that is not one path component under §4's rule, or that
+is `record.json` under case-folding + NFC. Either would name a file outside the entry's
+own: removing or moving it would take another artifact's file, or this artifact's
+record. The record holding it does not load and is reported as unreadable.
 
 ### 6.2 Person — `conclusions/persons/<uid>.json`
 
