@@ -186,13 +186,21 @@ extension Archive {
     @discardableResult
     public func restoreFromTrash(_ uid: ArtifactID) throws -> Artifact {
         try withState { manifest, index in
-            let payload = TrashStore.payloadURL(uid: uid.raw, in: rootURL)
+            let payload = try TrashStore.checkedPayloadURL(uid: uid.raw, in: rootURL)
             let payloadRecord = payload.appendingPathComponent(ArchiveLayout.recordFileName)
             guard FileManager.default.fileExists(atPath: payloadRecord.path) else {
                 throw ArchiveError.trashEntryNotFound(uid)
             }
             let recordBytes = try Data(contentsOf: payloadRecord)
-            let artifact = try GeneaLogicJSONCoding.decoder.decode(Artifact.self, from: recordBytes)
+            // Named, not a raw decoding error: a record trashed before a rule it
+            // breaks was added (slice 91) is still listed, from `deletion.json`.
+            let artifact: Artifact
+            do {
+                artifact = try GeneaLogicJSONCoding.decoder.decode(Artifact.self, from: recordBytes)
+            } catch {
+                throw ArchiveError.trashedRecordUnreadable(
+                    uid, reason: DecodingFailure.summary(of: error))
+            }
 
             // Reuse the original slug when free; otherwise mint a fresh unique one.
             let originalSlug = TrashStore.entry(uid: uid.raw, in: rootURL)?.artifact?.originalSlug

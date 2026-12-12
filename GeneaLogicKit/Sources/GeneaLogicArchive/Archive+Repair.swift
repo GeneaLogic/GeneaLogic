@@ -75,13 +75,23 @@ extension Archive {
     /// record — but that copy is an *earlier* version of an intact file, and
     /// offering it would be offering a downgrade. One comparison, here, so the
     /// plan and the mutation agree.
+    ///
+    /// **Nor does a copy this version can't decode** (slice 91, `/code-review`). A
+    /// rule added to decoding can refuse a copy the index kept before the rule
+    /// existed — a record that leaves its folder was a live row under v7, and the
+    /// bump carried it in as the copy — and a restore offered from it fails every
+    /// time. Decoding here is what `repairRecord` does before anything moves, so
+    /// the offer and the mutation agree.
     private func preservedCopy(
         atPath path: String, index: ArchiveIndex
     ) throws -> (uid: String, json: Data)? {
-        guard RepairTarget(path: path) != nil, try isDamage(path, index: index) else {
+        guard let target = RepairTarget(path: path), try isDamage(path, index: index),
+            let preserved = try index.preservedRecord(atPath: path),
+            target.decodes(preserved.json)
+        else {
             return nil
         }
-        return try index.preservedRecord(atPath: path)
+        return preserved
     }
 
     /// Whether the finding on `path`, if any, is one a repair may answer.
@@ -165,8 +175,10 @@ extension Archive {
         guard try isDamage(path, index: index) else {
             throw ArchiveError.repairNotForOlderFormat(path: path)
         }
+        // Through `preservedCopy`, so a copy that doesn't decode is no copy: the
+        // same answer the plan gave, not a raw decoding error (slice 91).
         guard let target = RepairTarget(path: path),
-            let preserved = try index.preservedRecord(atPath: path)
+            let preserved = try preservedCopy(atPath: path, index: index)
         else { throw ArchiveError.noPreservedCopy(path: path) }
         // A folder replaced by a file reads as gone (`isGone`), so the record is
         // offered — but the write would fail under it, after the plan said yes
@@ -424,7 +436,7 @@ extension Archive {
 /// record. These five shapes are exactly the ones `stagePreservationCandidates`
 /// reconstructs, so a path of any other shape has no copy to restore and is
 /// reported as such rather than guessed at.
-private enum RepairTarget {
+enum RepairTarget {
     case artifact(slug: String)
     case person
     case relationship
@@ -452,7 +464,12 @@ private enum RepairTarget {
         }
     }
 
-    func decode(_ json: Data) throws -> RepairedRecord {
+    /// Whether `json` decodes as this kind of record under the current model.
+    func decodes(_ json: Data) -> Bool {
+        (try? decode(json)) != nil
+    }
+
+    fileprivate func decode(_ json: Data) throws -> RepairedRecord {
         let decoder = GeneaLogicJSONCoding.decoder
         switch self {
         case .artifact(let slug):

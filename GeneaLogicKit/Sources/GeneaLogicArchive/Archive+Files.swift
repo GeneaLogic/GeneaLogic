@@ -236,6 +236,8 @@ extension Archive {
     @discardableResult
     public func restoreFile(_ fileID: FileID) throws -> FileEntry {
         try withState { _, index in
+            // Checked before `deletion.json` is read or the payload moves (slice 91).
+            let payload = try TrashStore.checkedPayloadURL(uid: fileID.raw, in: rootURL)
             guard let trash = TrashStore.entry(uid: fileID.raw, in: rootURL),
                 trash.kind == .file, let info = trash.file
             else {
@@ -267,6 +269,9 @@ extension Archive {
                 let candidate = Slug.sanitize(basename: restored.originalName)
                 restored.path = Slug.makeUnique(candidate, against: taken)
             }
+            // Before the record claims it, so a refusal leaves nothing half done
+            // (slice 91, `/code-review`).
+            let destination = try ArchiveLayout.contained(in: artifactDirectory, restored.path)
 
             // **The record first, then the bytes, then the entry** (slice 65, fork
             // e). The record is what makes the file live, and the open after a
@@ -286,8 +291,6 @@ extension Archive {
 
             // Move the trashed bytes back into place (atomic rename within the package);
             // a record-only entry has no payload, so the entry restores without content.
-            let payload = TrashStore.payloadURL(uid: fileID.raw, in: rootURL)
-            let destination = try ArchiveLayout.contained(in: artifactDirectory, restored.path)
             if FileManager.default.fileExists(atPath: payload.path) {
                 try FileManager.default.moveItem(at: payload, to: destination)
                 WriteCheckpoint.reached("moved", at: destination)

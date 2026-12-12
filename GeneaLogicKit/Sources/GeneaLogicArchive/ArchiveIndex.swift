@@ -1663,12 +1663,56 @@ final class ArchiveIndex {
         }
         for table in Self.recordTables where tables.contains(table.table) {
             do {
-                try db.exec(Self.stagingSQL(table, schema: "previous"))
+                try carryLiveRows(of: table)
             } catch {
                 carriedEverything = false
             }
         }
         return carriedEverything
+    }
+
+    /// Stages `previous`'s live rows of one table as candidates, as
+    /// `stagingSQL` does, **except that a row this build can't decode doesn't
+    /// replace an earlier copy at its path** (slice 91, `/code-review`).
+    ///
+    /// The previous file was written under the previous build's model, so a rule
+    /// added to decoding since can refuse its live rows — a record that leaves its
+    /// folder was live under v7. Replacing an earlier copy with one of those would
+    /// swap a copy a repair can use for one it can't. A refused row with no earlier
+    /// copy is still staged: it is what the index held, and `preservedCopy` won't
+    /// offer it. Same-build rebuilds don't need this: their live rows decoded
+    /// under this model to get there.
+    private func carryLiveRows(of table: (table: String, path: String)) throws {
+        var refused: [String] = []
+        try db.query(
+            try db.prepare("SELECT \(table.path), uid, json FROM previous.\(table.table);")
+        ) { row in
+            if let target = RepairTarget(path: db.columnText(row, 0)),
+                !target.decodes(db.columnData(row, 2))
+            {
+                refused.append(db.columnText(row, 1))
+            }
+        }
+        guard !refused.isEmpty else {
+            try db.exec(Self.stagingSQL(table, schema: "previous"))
+            return
+        }
+        let list = Array(repeating: "?", count: refused.count).joined(separator: ", ")
+        for (verb, filter) in [("REPLACE", "NOT IN"), ("IGNORE", "IN")] {
+            let stmt = try db.prepare(
+                "INSERT OR \(verb) INTO main.orphaned_record (path, uid, json) "
+                    + "SELECT \(table.path), uid, json FROM previous.\(table.table) "
+                    + "WHERE uid \(filter) (\(list));")
+            do {
+                for (offset, uid) in refused.enumerated() {
+                    try db.bind(uid, at: Int32(offset + 1), on: stmt)
+                }
+            } catch {
+                db.finalize(stmt)
+                throw error
+            }
+            try db.run(stmt)
+        }
     }
 
     /// Drops the copy of every record that was **deleted** rather than lost (slice

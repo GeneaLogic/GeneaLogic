@@ -51,6 +51,10 @@ public enum ArchiveError: Error, Equatable, CustomStringConvertible {
     /// `.trash/` (never deleted, already restored, or emptied).
     case trashEntryNotFound(ArtifactID)
 
+    /// A trashed artifact's record no longer decodes, so it can't be restored
+    /// (slice 91): it can still be deleted permanently.
+    case trashedRecordUnreadable(ArtifactID, reason: String)
+
     /// `restoreFile(_:)` was given a file uid that has no recoverable entry in
     /// `.trash/` (never detached, already restored, or permanently deleted).
     case fileTrashEntryNotFound(FileID)
@@ -252,6 +256,10 @@ public enum ArchiveError: Error, Equatable, CustomStringConvertible {
             return "No artifact with id \(id.raw)."
         case .trashEntryNotFound(let id):
             return "No recoverable trash entry for artifact \(id.raw)."
+        case .trashedRecordUnreadable(let id, let reason):
+            return
+                "The trashed artifact \(id.raw) can't be restored: its record could not "
+                + "be read (\(reason)). It can still be deleted permanently."
         case .fileTrashEntryNotFound(let id):
             return "No recoverable trash entry for file \(id.raw)."
         case .fileNotFound(let fileID, let artifactID):

@@ -268,6 +268,14 @@ enum TrashStore {
         try ArchiveLayout.contained(in: ArchiveLayout.trashDirectory(in: root), uid)
     }
 
+    /// `.trash/<uid>/payload`, checked: a restore moves it into `artifacts/`, so
+    /// the uid it was handed (from a caller, not a decoded record) is held to the
+    /// rule before anything is read or moved (slice 91, `/code-review`).
+    static func checkedPayloadURL(uid: String, in root: URL) throws -> URL {
+        try checkedEntryDirectory(uid: uid, in: root)
+            .appendingPathComponent(ArchiveLayout.trashPayloadName)
+    }
+
     private static func resetEntryDirectory(uid: String, in root: URL) throws {
         let entryDir = try checkedEntryDirectory(uid: uid, in: root)
         try purge(uid: uid, in: root)
