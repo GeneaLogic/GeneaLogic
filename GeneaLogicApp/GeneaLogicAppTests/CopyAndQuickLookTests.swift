@@ -168,6 +168,52 @@ import Testing
             })
     }
 
+    /// A hostile name and id from a record written elsewhere stay inside the preview
+    /// folder, and what sits where they point is left alone (slice 90, #113).
+    @Test func aHostileNameStaysInThePreviewFolder() throws {
+        let (model, root) = try AppTestSupport.makeModel()
+        defer { AppTestSupport.remove(root) }
+        let temporary = FileManager.default.temporaryDirectory
+        let target = "\(UUID().uuidString).txt"
+        // Unreduced, `GeneaLogicPreview/../x/../<target>` is `<temp>/<target>`.
+        let sentinel = temporary.appendingPathComponent(target)
+        try Data("keep".utf8).write(to: sentinel)
+        defer { try? FileManager.default.removeItem(at: sentinel) }
+        let source = root.deletingLastPathComponent()
+            .appendingPathComponent("src-\(UUID().uuidString).txt")
+        try Data("hostile".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+
+        let copy = try #require(
+            model.temporaryCopy(of: source, id: FileID("../x"), originalName: "../\(target)"))
+        defer { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+
+        let preview = temporary.appendingPathComponent("GeneaLogicPreview", isDirectory: true)
+            .standardizedFileURL
+        #expect(copy.pathComponents == preview.pathComponents + [":x", ":\(target)"])
+        #expect(try Data(contentsOf: copy) == Data("hostile".utf8))
+        #expect(try Data(contentsOf: sentinel) == Data("keep".utf8))
+        #expect(model.actionError == nil)
+    }
+
+    /// A file the archive holds as a symbolic link isn't copied: the copy would still be
+    /// a link, and the app it went to would edit the target (slice 90).
+    @Test func aLinkedFileIsntCopied() throws {
+        let (model, root) = try AppTestSupport.makeModel()
+        defer { AppTestSupport.remove(root) }
+        let scratch = root.deletingLastPathComponent()
+        let target = scratch.appendingPathComponent("target-\(UUID().uuidString).txt")
+        try Data("elsewhere".utf8).write(to: target)
+        defer { try? FileManager.default.removeItem(at: target) }
+        let link = scratch.appendingPathComponent("link-\(UUID().uuidString).txt")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        defer { try? FileManager.default.removeItem(at: link) }
+
+        #expect(
+            model.temporaryCopy(of: link, id: FileID("FIL-link"), originalName: "scan.jpg") == nil)
+        #expect(model.actionError?.contains("“scan.jpg” is a link") == true)
+    }
+
     /// A row's Quick Look asks about its own artifact: it runs with nothing selected.
     @Test func aRowsQuickLookDoesntNeedTheSelection() async throws {
         let (model, root) = try AppTestSupport.makeModel()
