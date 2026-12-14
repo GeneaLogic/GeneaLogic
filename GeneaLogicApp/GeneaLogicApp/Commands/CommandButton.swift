@@ -90,7 +90,12 @@ struct CommandToolbarButton: View {
     var body: some View {
         let title = command.title(in: model.commandContext(for: command))
         Button(title, systemImage: command.systemImage) {
-            if let action { action() } else { model.perform(command) }
+            // `perform` asks `canPerform` before it runs; an action in its place asks too.
+            if let action {
+                if model.canPerform(command, on: .archive) { action() }
+            } else {
+                model.perform(command)
+            }
         }
         .help(title)
         .disabled(!model.canOffer(command, on: .archive))
@@ -114,7 +119,12 @@ struct CommandAffordance: View {
 
     var body: some View {
         Button {
-            if let action { action() } else { model.perform(command, on: subject) }
+            // `perform` asks `canPerform` before it runs; an action in its place asks too.
+            if let action {
+                if model.canPerform(command, on: subject) { action() }
+            } else {
+                model.perform(command, on: subject)
+            }
         } label: {
             AddAffordanceLabel(
                 title: title ?? command.paneTitle, systemImage: command.systemImage,
@@ -148,22 +158,31 @@ extension NSApplication {
 
 extension NSEvent {
     /// Whether this is a key-down of `shortcut`: its key, and exactly its modifiers.
-    /// The key is compared as AppKit reports it (`KeyEquivalent.appKitCharacter`), or
-    /// the Delete key never matches ⌘⌫ (#109).
+    ///
+    /// No one property reports the key as SwiftUI names it. `charactersIgnoringModifiers`
+    /// names a key like Delete or an arrow as AppKit does (`appKitCharacter`), but keeps
+    /// Shift on a printable one (⇧⌘N is "N"); `characters(byApplyingModifiers: [])` drops
+    /// Shift, but gives a named key its raw control code (an arrow is U+001E). So a named
+    /// key is read from the first and a printable one from the second (#109).
     func matches(_ shortcut: KeyboardShortcut) -> Bool {
-        guard type == .keyDown else { return false }
+        guard type == .keyDown, let reported = charactersIgnoringModifiers,
+            let scalar = reported.unicodeScalars.first
+        else { return false }
         let modifiers = modifierFlags.intersection([.command, .shift, .option, .control])
-        return charactersIgnoringModifiers == String(shortcut.key.appKitCharacter)
-            && modifiers == shortcut.modifiers.appKitFlags
+        guard modifiers == shortcut.modifiers.appKitFlags else { return false }
+        let isNamedKey =
+            scalar.value < 0x20 || scalar.value == 0x7F || (0xF700...0xF8FF).contains(scalar.value)
+        return isNamedKey
+            ? reported == String(shortcut.key.appKitCharacter)
+            : characters(byApplyingModifiers: []) == String(shortcut.key.character)
     }
 }
 
 extension KeyEquivalent {
-    /// The character an `NSEvent` reports for this key. SwiftUI names Delete by its
-    /// ASCII backspace (U+0008); AppKit reports it as `NSDeleteCharacter` (U+007F).
-    /// Every other key SwiftUI names (Return, Escape, Tab, Space, Forward Delete, the
-    /// arrows and the other function keys, a printable character) reports what SwiftUI
-    /// calls it.
+    /// The character `charactersIgnoringModifiers` reports for this key. SwiftUI names
+    /// Delete by its ASCII backspace (U+0008); AppKit reports it as `NSDeleteCharacter`
+    /// (U+007F). Every other named key (Return, Escape, Tab, Forward Delete, the arrows,
+    /// Home and the rest) is reported as SwiftUI names it.
     var appKitCharacter: Character {
         self == .delete ? Character(UnicodeScalar(NSDeleteCharacter)!) : character
     }

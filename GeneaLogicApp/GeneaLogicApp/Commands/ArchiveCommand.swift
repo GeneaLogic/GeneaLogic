@@ -685,7 +685,7 @@ struct CommandContext: Equatable {
             return !isDecidingReview && subject.reviewLane?.canAccept == true
         case .declineSuggestion:
             return !isDecidingReview && subject.reviewLane?.canDecline == true
-        case .mergeDuplicate: return subject.reviewLane == .duplicate
+        case .mergeDuplicate: return !isDecidingReview && subject.reviewLane == .duplicate
         case .somebodyNew: return subject.reviewLane?.isName == true
         // Tree has no controls with nobody in it.
         case .chooseFocus, .zoomIn, .zoomOut, .actualSize: return personCount > 0

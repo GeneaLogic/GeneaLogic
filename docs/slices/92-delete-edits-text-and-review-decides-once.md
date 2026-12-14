@@ -50,10 +50,15 @@ the rest of `0.1`.
 (`ArtifactDocumentPane`) asks `canOffer`, as every other in-pane surface does, instead
 of `canPerform`, which greys it while a sheet is up.
 
+**Added from `/code-review`:** the duplicates lane's Keep “…”… buttons, and Review ▸
+Merge People…, wait for a decision in flight too. The spec had them out of scope because
+a merge already *counts* as a decision (89b), but nothing *waited* for one: Not a
+Duplicate then Keep would record the pair as different and merge it. And a surface whose
+action runs in place of `perform` (Attach File…, an affordance's or toolbar item's
+`action`) asks `canPerform` before it runs, as `perform` does.
+
 ## Out of scope
 
-- **The duplicates lane's Keep “…”… buttons.** They open a confirm dialog and merge
-  through `mergeDuplicate`, which already counts as a decision (89b).
 - **The rest of step 3** ([#114](https://github.com/GeneaLogic/GeneaLogic/issues/114),
   [#111](https://github.com/GeneaLogic/GeneaLogic/issues/111),
   [#63](https://github.com/GeneaLogic/GeneaLogic/issues/63),
@@ -82,7 +87,7 @@ of `canPerform`, which greys it while a sheet is up.
   - On a relationship row and a duplicate row, `perform(.acceptSuggestion /
     .declineSuggestion, on: .review(…))` counts as a decision while it is in flight,
     and both commands are refused until it lands.
-- **UI test** (`KeyboardTests`, the audit's scheme): text typed in the sidebar search,
+- **UI test** (`TextFieldKeyTests`, the audit's scheme): text typed in the sidebar search,
   ⌘⌫ clears it, and the selected artifact is still in the sidebar with the Trash count
   unchanged. Runs at hand-off (until [#102](https://github.com/GeneaLogic/GeneaLogic/issues/102)
   puts it in CI).

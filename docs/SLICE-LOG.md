@@ -4671,6 +4671,12 @@ been two slices.
   U+007F. Slice 82's handback compared the two and never matched, and its test checked
   only that the command *declared* a text action. The comparison is now `NSEvent.matches(_:)`, tested on a synthesized key-down, through
   `KeyEquivalent.appKitCharacter`; every other named key already agrees.
+  **From `/code-review`:** no one `NSEvent` property names every key as SwiftUI does
+  (`charactersIgnoringModifiers` keeps Shift on ⇧⌘N; `characters(byApplyingModifiers:
+  [])` gives an arrow U+001E), so a named key is read from the first, a printable one
+  from the second. A merge *counted* as a decision but didn't *wait* for one, so Keep
+  after Not a Duplicate merged a pair just marked different; `mergeDuplicate` waits too.
+  An `action:` that runs in place of `perform` asks `canPerform` first.
 
 ## Carryovers and parked work
 

@@ -144,7 +144,8 @@ import Testing
         #expect(model.reviewDecisionsInFlight == 0)
     }
 
-    /// The duplicates pane's Not a Duplicate runs ⌘⌫'s command (#110), and waits as it does.
+    /// The duplicates pane's Not a Duplicate runs ⌘⌫'s command (#110), and waits as it
+    /// does; the Keep buttons' merge waits too.
     @Test func aDuplicateRowIsDecidedOnce() async throws {
         let (model, root) = try AppTestSupport.makeModel()
         defer { AppTestSupport.remove(root) }
@@ -162,6 +163,8 @@ import Testing
             model.perform(.declineSuggestion, on: .review(row.target))
             #expect(model.reviewDecisionsInFlight == 1)
             #expect(!model.canOffer(.declineSuggestion, on: .review(row.target)))
+            // Nor can the pair be merged meanwhile (92's `/code-review`).
+            #expect(!model.canOffer(.mergeDuplicate, on: .review(row.target)))
         }
 
         #expect(model.reviewDecisionsInFlight == 0)
