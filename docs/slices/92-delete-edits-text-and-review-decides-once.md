@@ -29,9 +29,10 @@ the rest of `0.1`.
    *The alternative:* two slices, one per issue, for a smaller PR each.
 2. **Match the key by its AppKit character** *(agreed)*. A small map from a
    `KeyEquivalent` to the character AppKit reports for it, where the two differ:
-   `.delete` U+0008 → U+007F, `.deleteForward` U+007F → U+F728
-   (`NSDeleteFunctionKey`). Every other key SwiftUI names (Return, Escape, Tab, the
-   arrows, letters) already reports the same character. The comparison moves into a
+   `.delete` U+0008 → U+007F. Every other key SwiftUI names (Return, Escape, Tab,
+   Forward Delete, the arrows, letters) already reports the same character. *(Specced
+   with Forward Delete differing too; it doesn't: SwiftUI names it U+F728, as AppKit
+   does.)* The comparison moves into a
    pure `matches(_ event:, _ shortcut:)` so a test can hand it an event. *The
    alternative:* compare the event's `keyCode` (51 for Delete). Unambiguous for Delete,
    but it is a physical key, so a letter shortcut would need a second path by

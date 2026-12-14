@@ -159,17 +159,13 @@ extension NSEvent {
 }
 
 extension KeyEquivalent {
-    /// The character an `NSEvent` reports for this key. SwiftUI names the two deletes by
-    /// their ASCII control codes; AppKit reports Delete as `NSDeleteCharacter` and
-    /// Forward Delete as `NSDeleteFunctionKey`. Every other key SwiftUI names (Return,
-    /// Escape, Tab, Space, the arrows and the other function keys, a printable
-    /// character) reports what SwiftUI calls it.
+    /// The character an `NSEvent` reports for this key. SwiftUI names Delete by its
+    /// ASCII backspace (U+0008); AppKit reports it as `NSDeleteCharacter` (U+007F).
+    /// Every other key SwiftUI names (Return, Escape, Tab, Space, Forward Delete, the
+    /// arrows and the other function keys, a printable character) reports what SwiftUI
+    /// calls it.
     var appKitCharacter: Character {
-        switch self {
-        case .delete: Character(UnicodeScalar(NSDeleteCharacter)!)
-        case .deleteForward: Character(UnicodeScalar(NSDeleteFunctionKey)!)
-        default: character
-        }
+        self == .delete ? Character(UnicodeScalar(NSDeleteCharacter)!) : character
     }
 }
 
