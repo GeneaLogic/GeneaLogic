@@ -34,9 +34,9 @@ workstream 5 exit review) and [#88](https://github.com/GeneaLogic/GeneaLogic/iss
    claiming container owes the release, after `writesSettled()` as now. The window's
    `onDisappear` calls `releaseIfUnclaimed`, which releases only access no container
    ever claimed. Order no longer matters, and a unit test can drive it with no views.
-   The window's `tookAccess` state goes. *The alternative:* the window waits on
-   `writesSettled()` itself: it has no model to wait on until the container builds one,
-   and it would duplicate the container's path.
+   The window keeps `tookAccess`, so it only ever releases its own restore's. *The
+   alternative:* the window waits on `writesSettled()` itself: it has no model to wait on
+   until the container builds one, and it would duplicate the container's path.
 3. **Access is kept only if it can write** *(agreed)*. A probe,
    `access(path, W_OK)` on the package while access is held, with a seam for tests.
    - `acquire`: when the open brings write access, as now. When it doesn't, try the
@@ -45,9 +45,13 @@ workstream 5 exit review) and [#88](https://github.com/GeneaLogic/GeneaLogic/iss
    - `resolve`: a stale bookmark is refreshed while its access is started, and only
      if it writes.
    - `load()`: an archive held without write access says so instead of the lock error:
-     GeneaLogic can read it but needs to write to it. On a read-only disk
-     (`volumeIsReadOnly`) or without permission to change it, it can't be opened there;
-     otherwise File ▸ Open Archive… grants the access.
+     GeneaLogic can read it but needs to write to it. On a locked or read-only disk, or
+     without permission to change it, it can't be opened there; otherwise closing the
+     window and File ▸ Open Archive… grant the access. One message: `access(W_OK)`
+     can't tell those causes from a read-only sandbox grant.
+   - `acquire` on an archive already held read-only (its window showing that message)
+     takes the new open's access if that one writes, so Open Archive… repairs the
+     bookmark even before the window is closed.
 
    *The alternative:* map the engine's lock error to the message. That reads any
    `EPERM` at the lock as a sandbox problem, and leaves the bookmark to be overwritten.

@@ -9,8 +9,9 @@ struct ArchiveWindow: View {
     @Binding var url: URL?
     /// The URL whose move has been followed, so the archive can be built there.
     @State private var followed: URL?
-    /// Access this window's `restore` took, which it releases if nothing claimed the
-    /// archive (85c's `/code-review`): only a claiming container releases otherwise.
+    /// Access this window's `restore` took, which it releases if no container ever claimed
+    /// the archive (85c's `/code-review`, slice 93): a claiming container releases it
+    /// otherwise, once its writes have landed.
     @State private var tookAccess: URL?
     @State private var isSettled = false
     @Environment(\.dismiss) private var dismiss
@@ -63,8 +64,9 @@ struct ArchiveWindow: View {
             }
         }
         .onDisappear {
-            guard let tookAccess, !ArchiveAccessStore.shared.isClaimed(tookAccess) else { return }
-            ArchiveAccessStore.shared.release(tookAccess)
+            // Not `isClaimed`: the container may already have resigned, its release waiting
+            // on a write, and SwiftUI doesn't order the two `onDisappear`s.
+            if let tookAccess { ArchiveAccessStore.shared.releaseIfUnclaimed(tookAccess) }
         }
     }
 }

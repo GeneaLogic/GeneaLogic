@@ -532,6 +532,11 @@ final class ArchiveModel {
                 + "renamed, or deleted. Open it again from File ▸ Open Archive…"
             return
         }
+        // Before the engine, whose lock would fail with "Operation not permitted" (#88).
+        guard ArchiveBookmarks.processCanWrite(url) else {
+            openError = Self.needsWriteAccess
+            return
+        }
         do {
             let opened = try Archive.open(at: url)
             archive = opened
@@ -554,6 +559,15 @@ final class ArchiveModel {
             openError = describe(error)
         }
     }
+
+    /// An archive this process can read but not write (slice 93). It may be on a locked or
+    /// read-only disk, or its permissions may say no, and nothing here can tell those from
+    /// a read-only sandbox grant, which Open Archive… replaces.
+    static let needsWriteAccess =
+        "GeneaLogic can read this archive but can't write to it, and it needs to. If the "
+        + "archive is on a locked or read-only disk, or you don't have permission to change "
+        + "it, it can't be opened here. Otherwise, close this window and open the archive "
+        + "with File ▸ Open Archive…, which gives GeneaLogic access to it."
 
     /// Re-runs `artifacts()` against the open archive. No-op if nothing is open.
     /// If a search is active, its results are recomputed too so the filtered list

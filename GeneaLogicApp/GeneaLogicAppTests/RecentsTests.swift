@@ -1,4 +1,5 @@
 import Foundation
+import GeneaLogicArchive
 import Testing
 
 @testable import GeneaLogicApp
@@ -27,6 +28,19 @@ final class RecordingSystemRecents: SystemRecents {
     }
 }
 
+/// Stands in for `access(W_OK)` (slice 93). Answers from `answers` in turn, then keeps
+/// giving the last: once access that writes has been started, the process can write.
+@MainActor
+final class WriteProbe {
+    var answers: [Bool] = [true]
+
+    nonisolated init() {}
+
+    func answer(_ url: URL) -> Bool {
+        answers.count > 1 ? answers.removeFirst() : answers.first ?? true
+    }
+}
+
 /// Slices 85b and 85c — the app's recents, what the system's list is told of them, and
 /// where a reopened or restored window finds its archive.
 @MainActor
@@ -35,6 +49,7 @@ final class RecordingSystemRecents: SystemRecents {
     private let suiteName: String
     private let defaults: UserDefaults
     private let system = RecordingSystemRecents()
+    private let probe = WriteProbe()
     private let bookmarks: ArchiveBookmarks
 
     init() throws {
@@ -43,7 +58,8 @@ final class RecordingSystemRecents: SystemRecents {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         suiteName = "genealogic-recents-tests-\(UUID().uuidString)"
         defaults = try #require(UserDefaults(suiteName: suiteName))
-        bookmarks = ArchiveBookmarks(defaults: defaults, systemRecents: system)
+        bookmarks = ArchiveBookmarks(
+            defaults: defaults, systemRecents: system, canWrite: { [probe] in probe.answer($0) })
     }
 
     deinit {
@@ -325,6 +341,161 @@ final class RecordingSystemRecents: SystemRecents {
         let restored = ArchiveAccessStore.shared.restore(one, bookmarks: bookmarks)
         #expect(restored.location == renamed.canonicalArchiveURL)
         #expect(!restored.tookAccess)
+    }
+
+    // MARK: - Slice 93: who releases, what's promoted, and only write access is kept
+
+    /// A restored archive, as a window's `restore` leaves it: held, and not yet claimed.
+    private func restored(_ name: String) throws -> URL {
+        let url = try makeArchive(name)
+        bookmarks.remember(url)
+        let restored = ArchiveAccessStore.shared.restore(url, bookmarks: bookmarks)
+        try #require(restored.tookAccess)
+        return restored.location
+    }
+
+    /// With no container, the window is the only one to release a restore's access.
+    @Test func aRestoreNoContainerClaimedIsReleasedByItsWindow() throws {
+        let one = try restored("One")
+        ArchiveAccessStore.shared.releaseIfUnclaimed(one)
+        #expect(!ArchiveAccessStore.shared.isHolding(one))
+    }
+
+    /// #114: once a container claims the archive, its release is the container's, after its
+    /// writes land, whichever `onDisappear` runs first.
+    @Test(arguments: [true, false])
+    func aClaimedRestoreIsLeftToItsContainer(containerFirst: Bool) throws {
+        let one = try restored("One")
+        let store = ArchiveAccessStore.shared
+        let token = UUID()
+        #expect(store.claimWindow(one, token: token))
+        defer { store.release(one) }
+        if containerFirst {
+            // The container resigns, and its release waits on `writesSettled()`.
+            #expect(store.resignWindow(one, token: token))
+            store.releaseIfUnclaimed(one)
+        } else {
+            store.releaseIfUnclaimed(one)
+            #expect(store.resignWindow(one, token: token))
+        }
+        #expect(store.isHolding(one))
+    }
+
+    /// Access an open acquired is never the window's to release.
+    @Test func anOpensAccessIsNotAWindowsToRelease() throws {
+        let one = try makeArchive("One")
+        ArchiveAccessStore.shared.acquire(one, bookmarks: bookmarks)
+        defer { ArchiveAccessStore.shared.release(one) }
+        ArchiveAccessStore.shared.releaseIfUnclaimed(one)
+        #expect(ArchiveAccessStore.shared.isHolding(one))
+    }
+
+    /// #114: a reopen whose bookmark doesn't resolve isn't promoted, here or in the system's
+    /// list, even though the archive is still at its path.
+    @Test func aFailedReopenIsNotPromoted() throws {
+        let one = try makeArchive("One")
+        let two = try makeArchive("Two")
+        bookmarks.remember(one)
+        bookmarks.remember(two)
+        var stored = storedBookmarks()
+        stored[path(one)] = Data("not a bookmark".utf8)
+        defaults.set(stored, forKey: "archiveBookmarks")
+
+        let opened = ArchiveAccessStore.shared.reopenRecent(one, bookmarks: bookmarks)
+        #expect(!ArchiveAccessStore.shared.isHolding(opened))
+        #expect(bookmarks.recents == [path(two)])
+        #expect(system.paths.first == path(two))
+    }
+
+    /// One already open has nothing to resolve, and is promoted.
+    @Test func aReopenOfAnArchiveAlreadyHeldIsPromoted() throws {
+        let one = try makeArchive("One")
+        let two = try makeArchive("Two")
+        bookmarks.remember(two)
+        ArchiveAccessStore.shared.adoptAlreadyReachable(one)
+        defer { ArchiveAccessStore.shared.release(one) }
+        ArchiveAccessStore.shared.reopenRecent(one, bookmarks: bookmarks)
+        #expect(bookmarks.recents == [path(one), path(two)])
+    }
+
+    /// #88: a read-only grant saves no bookmark and lists nothing.
+    @Test func noBookmarkIsSavedWithoutWriteAccess() throws {
+        let one = try makeArchive("One")
+        probe.answers = [false]
+        bookmarks.remember(one)
+        #expect(storedBookmarks()[path(one)] == nil)
+        #expect(bookmarks.recents.isEmpty)
+        #expect(system.paths.isEmpty)
+    }
+
+    /// #88's repair: an open that arrives read-only takes the saved bookmark's access when
+    /// that one writes, and leaves the bookmark as it was.
+    @Test func aReadOnlyOpenFallsBackToTheSavedBookmark() throws {
+        let one = try makeArchive("One")
+        let two = try makeArchive("Two")
+        bookmarks.remember(one)
+        bookmarks.remember(two)
+        let saved = try #require(storedBookmarks()[path(one)])
+
+        probe.answers = [false, true]
+        ArchiveAccessStore.shared.acquire(one, bookmarks: bookmarks)
+        defer { ArchiveAccessStore.shared.release(one) }
+        #expect(ArchiveAccessStore.shared.isHolding(one))
+        #expect(storedBookmarks()[path(one)] == saved)
+        #expect(bookmarks.recents == [path(one), path(two)])
+    }
+
+    /// With neither the open nor the bookmark able to write, the archive is held as it is
+    /// (its window says it needs write access), and nothing is saved or promoted.
+    @Test func aReadOnlyOpenWithNoBetterBookmarkChangesNothing() throws {
+        let one = try makeArchive("One")
+        let two = try makeArchive("Two")
+        bookmarks.remember(one)
+        bookmarks.remember(two)
+        let saved = try #require(storedBookmarks()[path(one)])
+
+        probe.answers = [false]
+        ArchiveAccessStore.shared.acquire(one, bookmarks: bookmarks)
+        defer { ArchiveAccessStore.shared.release(one) }
+        #expect(ArchiveAccessStore.shared.isHolding(one))
+        #expect(storedBookmarks()[path(one)] == saved)
+        #expect(bookmarks.recents == [path(two), path(one)])
+        #expect(system.paths.first == path(two))
+    }
+
+    /// Open Archive… on an archive held read-only brings the write access it was missing,
+    /// and the bookmark is saved from it.
+    @Test func anOpenThatWritesReplacesAccessHeldReadOnly() throws {
+        let one = try makeArchive("One")
+        probe.answers = [false]
+        ArchiveAccessStore.shared.acquire(one, bookmarks: bookmarks)
+        defer { ArchiveAccessStore.shared.release(one) }
+        #expect(storedBookmarks()[path(one)] == nil)
+
+        probe.answers = [false, true]
+        ArchiveAccessStore.shared.acquire(one, bookmarks: bookmarks)
+        #expect(storedBookmarks()[path(one)] != nil)
+        #expect(bookmarks.recents == [path(one)])
+    }
+
+    /// #88's message: an archive held without write access says so, instead of the lock's
+    /// "Operation not permitted". Real permissions, so the check is the one `load()` makes.
+    @Test func anArchiveThatCantBeWrittenSaysSo() throws {
+        let archive = root.appending(path: "Locked.genea", directoryHint: .isDirectory)
+        _ = try Archive.create(at: archive)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o555], ofItemAtPath: archive.path)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: archive.path)
+        }
+        ArchiveAccessStore.shared.adoptAlreadyReachable(archive)
+        defer { ArchiveAccessStore.shared.release(archive) }
+
+        let model = ArchiveModel(url: archive)
+        model.load()
+        #expect(model.archive == nil)
+        #expect(model.openError == ArchiveModel.needsWriteAccess)
     }
 
     private func storedBookmarks() -> [String: Data] {

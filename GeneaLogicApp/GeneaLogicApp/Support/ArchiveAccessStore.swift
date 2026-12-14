@@ -1,4 +1,9 @@
 import Foundation
+import os
+
+/// Where the store and the bookmarks note what they refuse (slice 93), so a read-only
+/// grant turning up again (#88) can be traced to the path that brought it.
+let accessLog = Logger(subsystem: "app.genealogic.GeneaLogic", category: "access")
 
 /// Bridges security-scoped access to an archive URL across the value-based
 /// `WindowGroup(for: URL.self)` boundary.
@@ -38,6 +43,10 @@ final class ArchiveAccessStore {
         /// scope that must be balanced with a `stop…` (true for `.fileImporter`
         /// URLs, false for already-accessible Powerbox URLs).
         let started: Bool
+        /// Taken by `restore` for a window whose container hasn't claimed the archive yet
+        /// (slice 93). Until a claim, the window owes the release (`releaseIfUnclaimed`);
+        /// after one, the container does, once its writes have landed.
+        var unclaimed = false
     }
 
     private var held: [URL: Entry] = [:]
@@ -68,8 +77,9 @@ final class ArchiveAccessStore {
     /// design rules `DocumentGroup` out.)
     func claimWindow(_ url: URL, token: UUID) -> Bool {
         let key = url.canonicalArchiveURL
-        if let owner = windowClaims[key] { return owner == token }
+        if let owner = windowClaims[key], owner != token { return false }
         windowClaims[key] = token
+        held[key]?.unclaimed = false
         return true
     }
 
@@ -94,20 +104,68 @@ final class ArchiveAccessStore {
     /// `ArchiveOpenCoordinator.open`, which opens the window (once launch has finished).
     /// Also records an app-scoped bookmark so this archive can be reopened/restored next
     /// launch.
-    func acquire(_ url: URL) {
+    ///
+    /// **Only write access is recorded** (slice 93, #88). An open can arrive read-only, and
+    /// a bookmark saved from it fails every later reopen at the archive's lock. So an open
+    /// that can't write falls back to the saved bookmark, if that one can; one that still
+    /// can't is held as it is (the window then says it needs write access) and is neither
+    /// recorded nor added to Recent.
+    func acquire(_ url: URL, bookmarks: ArchiveBookmarks = .shared) {
         let key = url.canonicalArchiveURL
-        if held[key] == nil {
+        if let entry = held[key] {
+            // Held without write access (its window says so): this open may bring it.
+            if !bookmarks.canWrite(key) { upgrade(entry, at: key, to: url, bookmarks: bookmarks) }
+        } else {
             let started = url.startAccessingSecurityScopedResource()
             held[key] = Entry(url: url, started: started)
+            if !bookmarks.canWrite(key), takeSavedBookmark(for: key, bookmarks: bookmarks) {
+                // The saved bookmark is the good one: leave it as it is.
+                bookmarks.promote(key)
+                return
+            }
         }
-        // Record the bookmark while access is active (a picker/Powerbox URL is
-        // user-selected and accessible here), and bump it to the front of recents.
-        ArchiveBookmarks.shared.remember(url)
+        guard bookmarks.canWrite(key) else {
+            accessLog.debug("open without write access: \(key.path, privacy: .public)")
+            return
+        }
+        // Record the bookmark from the URL whose access is held, and bump it to the front
+        // of recents.
+        if let entry = held[key] { bookmarks.remember(entry.url) }
+    }
+
+    /// Replaces held access that can't write with `url`'s, if that one can.
+    private func upgrade(_ entry: Entry, at key: URL, to url: URL, bookmarks: ArchiveBookmarks) {
+        let started = url.startAccessingSecurityScopedResource()
+        guard bookmarks.canWrite(key) else {
+            if started { url.stopAccessingSecurityScopedResource() }
+            return
+        }
+        if entry.started { entry.url.stopAccessingSecurityScopedResource() }
+        held[key] = Entry(url: url, started: started, unclaimed: entry.unclaimed)
+    }
+
+    /// Swaps a read-only open's access for the saved bookmark's, if that one can write
+    /// (#88's repair). Only a bookmark for this very path: one that followed a move is
+    /// another archive's now.
+    private func takeSavedBookmark(for key: URL, bookmarks: ArchiveBookmarks) -> Bool {
+        guard let saved = bookmarks.resolve(key), saved.canonicalArchiveURL == key else {
+            return false
+        }
+        let started = saved.startAccessingSecurityScopedResource()
+        guard bookmarks.canWrite(key) else {
+            if started { saved.stopAccessingSecurityScopedResource() }
+            return false
+        }
+        accessLog.debug("read-only open; the saved bookmark writes: \(key.path, privacy: .public)")
+        release(key)
+        held[key] = Entry(url: saved, started: started)
+        return true
     }
 
     /// What `restore` found: where to open the archive, and whether the call took access
     /// to it. The window that took access releases it if nothing claimed the archive
-    /// (85c's `/code-review`): until a container claims the window, nothing else would.
+    /// (85c's `/code-review`, `releaseIfUnclaimed`): until a container claims the window,
+    /// nothing else would.
     struct Restored {
         let location: URL
         let tookAccess: Bool
@@ -137,7 +195,7 @@ final class ArchiveAccessStore {
         let target = resolved.location.canonicalArchiveURL
         guard held[target] == nil else { return Restored(location: target, tookAccess: false) }
         let started = resolved.scoped.startAccessingSecurityScopedResource()
-        held[target] = Entry(url: resolved.scoped, started: started)
+        held[target] = Entry(url: resolved.scoped, started: started, unclaimed: true)
         // Already held, it was opened there, which told the system's list.
         if target != key { bookmarks.noteMove(to: target) }
         return Restored(location: target, tookAccess: true)
@@ -147,12 +205,13 @@ final class ArchiveAccessStore {
     /// Recent (TextEdit-style). Returns the canonical URL the caller opens a window for
     /// (`openWindow(value:)`), where the archive is now (slice 85b). A failed reopen isn't
     /// promoted — the dead bookmark is pruned, and the opened window then shows the
-    /// "couldn't reopen" state. The single source of the recent-reopen policy, shared by
-    /// File ▸ Open Recent and the welcome window's Recent list.
+    /// "couldn't reopen" state (slice 93: it was, back to the top with nothing to open it
+    /// through). The single source of the recent-reopen policy, shared by File ▸ Open
+    /// Recent and the welcome window's Recent list.
     @discardableResult
     func reopenRecent(_ url: URL, bookmarks: ArchiveBookmarks = .shared) -> URL {
         let target = restore(url, bookmarks: bookmarks).location
-        bookmarks.promote(target)
+        if isHolding(target) { bookmarks.promote(target) }
         return target
     }
 
@@ -173,6 +232,15 @@ final class ArchiveAccessStore {
     func adoptAlreadyReachable(_ url: URL) {
         let key = url.canonicalArchiveURL
         if held[key] == nil { held[key] = Entry(url: url, started: false) }
+    }
+
+    /// Ends access a window's `restore` took, **unless a container claimed the archive**
+    /// (slice 93, #114). A claiming container releases it itself, once its writes have
+    /// landed; asking `isClaimed` instead depended on which `onDisappear` ran first, and
+    /// with the container's first, the window released access under a write in flight.
+    func releaseIfUnclaimed(_ url: URL) {
+        guard held[url.canonicalArchiveURL]?.unclaimed == true else { return }
+        release(url)
     }
 
     /// Ends session access to `url`, balancing any scope `acquire(_:)` started.

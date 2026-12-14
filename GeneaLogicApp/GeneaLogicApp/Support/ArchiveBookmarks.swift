@@ -1,4 +1,6 @@
+import Darwin
 import Foundation
+import os
 
 /// Persists **app-scoped security-scoped bookmarks** for the archives the user has
 /// opened, so access (and the windows themselves) can survive relaunch — a restored
@@ -33,6 +35,9 @@ final class ArchiveBookmarks {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let systemRecents: any SystemRecents
+    /// Whether the process can write to an archive now (slice 93): a test's stand-in, or
+    /// `processCanWrite`.
+    @ObservationIgnored private let canWriteProbe: @MainActor (URL) -> Bool
     @ObservationIgnored private let bookmarksKey = "archiveBookmarks"
     @ObservationIgnored private let recentsKey = "recentArchivePaths"
     @ObservationIgnored private let recentsLimit = 10
@@ -51,13 +56,28 @@ final class ArchiveBookmarks {
 
     init(
         defaults: UserDefaults = .standard, systemRecents: any SystemRecents,
-        windowStatesLimit: Int = 100
+        windowStatesLimit: Int = 100,
+        canWrite: @escaping @MainActor (URL) -> Bool = ArchiveBookmarks.processCanWrite
     ) {
         self.defaults = defaults
         self.systemRecents = systemRecents
+        self.canWriteProbe = canWrite
         self.windowStatesLimit = windowStatesLimit
         self.recents = defaults.stringArray(forKey: recentsKey) ?? []
     }
+
+    // MARK: - Write access (slice 93)
+
+    /// Whether this process can write to the archive at `url` now: `access(W_OK)`, which
+    /// answers for the sandbox's grants as well as the file system's permissions.
+    nonisolated static func processCanWrite(_ url: URL) -> Bool {
+        Darwin.access(url.standardizedFileURL.path, W_OK) == 0
+    }
+
+    /// Whether this process can write to the archive at `url` now. A bookmark is saved only
+    /// while it can (#88): one minted under read-only access grants read-only access, and
+    /// every open through it fails at the archive's lock.
+    func canWrite(_ url: URL) -> Bool { canWriteProbe(url) }
 
     // MARK: - Recording
 
@@ -65,8 +85,15 @@ final class ArchiveBookmarks {
     /// for it and moves it to the front of the recents list (de-duplicated, capped).
     /// Best-effort — a bookmark that can't be created (e.g. a transient I/O error)
     /// simply isn't persisted; the in-session live scope still works.
+    ///
+    /// **Not without write access** (slice 93): it would replace a good bookmark with one
+    /// that can't open the archive, and list an archive that can't be opened.
     func remember(_ url: URL) {
         let key = url.standardizedFileURL.path
+        guard canWrite(url) else {
+            accessLog.debug("no bookmark from read-only access: \(key, privacy: .public)")
+            return
+        }
         if let data = try? url.bookmarkData(
             options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
         {
@@ -127,17 +154,29 @@ final class ArchiveBookmarks {
             return nil
         }
 
-        if isStale {
-            // Re-mint from the resolved URL so the next launch starts fresh.
-            if let refreshed = try? resolved.bookmarkData(
-                options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
-            {
-                var all = bookmarkData()
-                all[key] = refreshed
-                setBookmarkData(all)
-            }
-        }
+        if isStale { refresh(key, from: resolved) }
         return resolved
+    }
+
+    /// Re-mints a stale bookmark from the URL it resolved to, so the next launch starts
+    /// fresh. **Under that URL's own access, and only if it writes** (slice 93): minted
+    /// without starting it, the new bookmark took whatever access the process had then,
+    /// the likelier way a read-only one replaced a good one (#88). A stale bookmark that
+    /// still resolves is better kept than replaced by a worse one.
+    private func refresh(_ key: String, from resolved: URL) {
+        let started = resolved.startAccessingSecurityScopedResource()
+        defer { if started { resolved.stopAccessingSecurityScopedResource() } }
+        guard canWrite(resolved) else {
+            accessLog.debug("stale bookmark kept, no write access: \(key, privacy: .public)")
+            return
+        }
+        guard
+            let refreshed = try? resolved.bookmarkData(
+                options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        else { return }
+        var all = bookmarkData()
+        all[key] = refreshed
+        setBookmarkData(all)
     }
 
     /// A recent, resolved to reopen it: the security-scoped URL to start access on, and

@@ -4677,6 +4677,19 @@ been two slices.
   from the second. A merge *counted* as a decision but didn't *wait* for one, so Keep
   after Not a Duplicate merged a pair just marked different; `mergeDuplicate` waits too.
   An `action:` that runs in place of `perform` asks `canPerform` first.
+- **93 — Access is read-write, and outlasts its writes** (app; #114, #88). **The
+  invariants:** a restore's access is the window's to release only until a container
+  claims the archive (`releaseIfUnclaimed`); from the claim on it is the container's,
+  after `writesSettled()`, whichever `onDisappear` runs first. A recent is promoted only
+  if the store holds it after `restore`. **No bookmark is minted without write access**
+  (`access(W_OK)` while the scope is held): `remember` refuses, `resolve` refreshes a
+  stale one under its own started scope and only if it writes, and `acquire` swaps a
+  read-only open for the saved bookmark's access when that one writes, or upgrades a
+  read-only hold when a later open writes. `load()` says an archive needs write access
+  instead of the lock's "Operation not permitted". **Gotcha:** `access(W_OK)` can't tell
+  a read-only sandbox grant from a locked disk or POSIX permissions, so the message names
+  all three. What first minted #88's read-only bookmark is still unknown; the `access`
+  log category now records each refusal and fallback.
 
 ## Carryovers and parked work
 
