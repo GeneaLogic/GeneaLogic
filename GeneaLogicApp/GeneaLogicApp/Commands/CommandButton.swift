@@ -140,14 +140,36 @@ extension NSApplication {
     /// the field is given it back. Not a Return in Help's search, nor a selectable label.
     fileprivate func isTypingShortcut(of command: ArchiveCommand) -> Bool {
         guard let shortcut = command.shortcut, let event = currentEvent,
-            event.type == .keyDown,
             let field = keyWindow?.firstResponder as? NSTextView, field.isEditable
         else { return false }
-        let typed = event.charactersIgnoringModifiers ?? ""
-        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        return typed == String(shortcut.key.character)
-            && modifiers.intersection([.command, .shift, .option, .control])
-                == shortcut.modifiers.appKitFlags
+        return event.matches(shortcut)
+    }
+}
+
+extension NSEvent {
+    /// Whether this is a key-down of `shortcut`: its key, and exactly its modifiers.
+    /// The key is compared as AppKit reports it (`KeyEquivalent.appKitCharacter`), or
+    /// the Delete key never matches ⌘⌫ (#109).
+    func matches(_ shortcut: KeyboardShortcut) -> Bool {
+        guard type == .keyDown else { return false }
+        let modifiers = modifierFlags.intersection([.command, .shift, .option, .control])
+        return charactersIgnoringModifiers == String(shortcut.key.appKitCharacter)
+            && modifiers == shortcut.modifiers.appKitFlags
+    }
+}
+
+extension KeyEquivalent {
+    /// The character an `NSEvent` reports for this key. SwiftUI names the two deletes by
+    /// their ASCII control codes; AppKit reports Delete as `NSDeleteCharacter` and
+    /// Forward Delete as `NSDeleteFunctionKey`. Every other key SwiftUI names (Return,
+    /// Escape, Tab, Space, the arrows and the other function keys, a printable
+    /// character) reports what SwiftUI calls it.
+    var appKitCharacter: Character {
+        switch self {
+        case .delete: Character(UnicodeScalar(NSDeleteCharacter)!)
+        case .deleteForward: Character(UnicodeScalar(NSDeleteFunctionKey)!)
+        default: character
+        }
     }
 }
 

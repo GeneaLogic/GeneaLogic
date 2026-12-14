@@ -139,8 +139,9 @@ struct ReviewDuplicateDetailView: View {
                     ArchiveCommand.declineSuggestion.paneTitle(in: item.target.lane),
                     systemImage: ArchiveCommand.declineSuggestion.systemImage
                 ) {
-                    model.dismissDuplicate(item)
+                    model.perform(.declineSuggestion, on: .review(item.target))
                 }
+                .disabled(!model.canOffer(.declineSuggestion, on: .review(item.target)))
                 Text(
                     "Records that these two are different people, so this pair isn’t "
                         + "offered again — including after you quit. ⌘Z undoes it."

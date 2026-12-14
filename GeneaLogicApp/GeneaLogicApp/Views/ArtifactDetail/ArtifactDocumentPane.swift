@@ -28,7 +28,7 @@ struct ArtifactDocumentPane: View {
                     Button(ArchiveCommand.attachFile.title) {
                         model.beginAttachOrScan(to: artifactID)
                     }
-                    .disabled(!model.canPerform(.attachFile, on: .artifact(artifactID)))
+                    .disabled(!model.canOffer(.attachFile, on: .artifact(artifactID)))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

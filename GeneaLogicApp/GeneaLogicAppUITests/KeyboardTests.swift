@@ -78,6 +78,24 @@ extension AccessibilityAuditTests {
         XCTAssertEqual(sidebar.value(forKey: "hasKeyboardFocus") as? Bool, true)
     }
 
+    /// ⌘⌫ typed in the sidebar search deletes the text, not the selected artifact (#109).
+    func testCommandDeleteInAFieldDeletesText() throws {
+        select(.artifact, "Gravestone of Marcus", prefix: true)
+        let search = window.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "No sidebar search")
+        search.click()
+        app.typeText("Gravestone")
+        app.typeKey(.delete, modifierFlags: .command)
+
+        XCTAssertTrue(
+            waitFor { !((search.value as? String) ?? "").contains("Gravestone") },
+            "⌘⌫ left the search reading \(search.value ?? "nothing")")
+        let row = sidebar.staticTexts.matching(identifier: RowKind.artifact.identifier)
+            .matching(NSPredicate(format: "value BEGINSWITH %@", "Gravestone of Marcus"))
+            .firstMatch
+        XCTAssertTrue(row.exists, "⌘⌫ in the search moved the artifact to the Trash")
+    }
+
     /// Polls `condition` for a few seconds: a zoom animates.
     private func waitFor(_ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(3)
