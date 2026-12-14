@@ -526,6 +526,8 @@ final class ArchiveModel {
     /// instead of an opaque permissions failure.
     func load() {
         guard archive == nil else { return }
+        // A second try, after an open brought the access the first lacked (slice 93).
+        openError = nil
         guard ArchiveAccessStore.shared.isHolding(url) else {
             openError =
                 "GeneaLogic can no longer reach this archive — it may have been moved, "
@@ -566,8 +568,8 @@ final class ArchiveModel {
     static let needsWriteAccess =
         "GeneaLogic can read this archive but can't write to it, and it needs to. If the "
         + "archive is on a locked or read-only disk, or you don't have permission to change "
-        + "it, it can't be opened here. Otherwise, close this window and open the archive "
-        + "with File ▸ Open Archive…, which gives GeneaLogic access to it."
+        + "it, it can't be opened here. Otherwise, open the archive with "
+        + "File ▸ Open Archive…, which gives GeneaLogic access to it."
 
     /// Re-runs `artifacts()` against the open archive. No-op if nothing is open.
     /// If a search is active, its results are recomputed too so the filtered list

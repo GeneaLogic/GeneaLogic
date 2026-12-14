@@ -4689,7 +4689,12 @@ been two slices.
   instead of the lock's "Operation not permitted". **Gotcha:** `access(W_OK)` can't tell
   a read-only sandbox grant from a locked disk or POSIX permissions, so the message names
   all three. What first minted #88's read-only bookmark is still unknown; the `access`
-  log category now records each refusal and fallback.
+  log category now records each refusal and fallback. **From `/code-review`:** a release
+  that waits on writes must name its owner — a held entry records its claiming window,
+  so a closed window's late release spares a window reopened on the same entry; the
+  system's recents list mints its own bookmark, so `promote` and `noteMove` need write
+  access too; and a window that failed for want of it reloads on the store's
+  `writeGrants`, since a second open only focuses it.
 
 ## Carryovers and parked work
 

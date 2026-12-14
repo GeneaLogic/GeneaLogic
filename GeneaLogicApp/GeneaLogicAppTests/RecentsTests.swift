@@ -418,6 +418,101 @@ final class WriteProbe {
         #expect(bookmarks.recents == [path(one), path(two)])
     }
 
+    /// A closed window's release, once its writes land, leaves alone access a window opened
+    /// since has claimed (`/code-review`): the reopen found the entry still held.
+    @Test func aClosedWindowsLateReleaseSparesAWindowOpenedSince() throws {
+        let one = try restored("One")
+        let store = ArchiveAccessStore.shared
+        let closed = UUID()
+        let reopened = UUID()
+        #expect(store.claimWindow(one, token: closed))
+        #expect(store.resignWindow(one, token: closed))
+        // Reopened before the closed window's write landed: nothing new to take.
+        #expect(!store.restore(one, bookmarks: bookmarks).tookAccess)
+        #expect(store.claimWindow(one, token: reopened))
+        defer { _ = store.resignWindow(one, token: reopened) }
+
+        store.release(one, claimedBy: closed)
+        #expect(store.isHolding(one))
+        store.release(one, claimedBy: reopened)
+        #expect(!store.isHolding(one))
+    }
+
+    /// With no window since, the closed window's release is the one that ends access.
+    @Test func aClosedWindowsLateReleaseEndsItsOwnAccess() throws {
+        let one = try restored("One")
+        let store = ArchiveAccessStore.shared
+        let token = UUID()
+        #expect(store.claimWindow(one, token: token))
+        #expect(store.resignWindow(one, token: token))
+        store.release(one, claimedBy: token)
+        #expect(!store.isHolding(one))
+    }
+
+    /// A reopen through a bookmark that resolves is promoted, here and in the system's list.
+    @Test func aReopenThroughItsBookmarkIsPromoted() throws {
+        let one = try makeArchive("One")
+        let two = try makeArchive("Two")
+        bookmarks.remember(one)
+        bookmarks.remember(two)
+        let opened = ArchiveAccessStore.shared.reopenRecent(one, bookmarks: bookmarks)
+        defer { ArchiveAccessStore.shared.release(opened) }
+        #expect(ArchiveAccessStore.shared.isHolding(opened))
+        #expect(bookmarks.recents == [path(one), path(two)])
+        #expect(system.paths.first == path(one))
+    }
+
+    /// An archive held read-only isn't promoted on a reopen: the system's list would save a
+    /// bookmark from that access (`/code-review`).
+    @Test func aReopenOfAnArchiveHeldReadOnlyIsNotPromoted() throws {
+        let one = try makeArchive("One")
+        let two = try makeArchive("Two")
+        bookmarks.remember(one)
+        bookmarks.remember(two)
+        ArchiveAccessStore.shared.adoptAlreadyReachable(one)
+        defer { ArchiveAccessStore.shared.release(one) }
+
+        probe.answers = [false]
+        ArchiveAccessStore.shared.reopenRecent(one, bookmarks: bookmarks)
+        #expect(bookmarks.recents == [path(two), path(one)])
+        #expect(system.paths.first == path(two))
+    }
+
+    /// The fallback takes a bookmark for the same folder spelled another way, as
+    /// `resolveRecent` does (`/code-review`).
+    @Test func aReadOnlyOpenFallsBackThroughAnotherSpelling() throws {
+        let one = try makeArchive("One")
+        let two = try makeArchive("Two")
+        let alias = URL(fileURLWithPath: "/System/Volumes/Data" + one.path, isDirectory: true)
+        bookmarks.remember(alias)
+        bookmarks.remember(two)
+        let saved = try #require(storedBookmarks()[path(alias)])
+        try #require(bookmarks.resolve(alias)?.standardizedFileURL.path != path(alias))
+
+        probe.answers = [false, true]
+        ArchiveAccessStore.shared.acquire(alias, bookmarks: bookmarks)
+        defer { ArchiveAccessStore.shared.release(alias) }
+        #expect(storedBookmarks()[path(alias)] == saved)
+        #expect(bookmarks.recents == [path(alias), path(two)])
+    }
+
+    /// An open that brings write access counts a grant, which a window that couldn't open
+    /// its archive watches; one that doesn't, doesn't.
+    @Test func onlyAnOpenThatWritesCountsAGrant() throws {
+        let one = try makeArchive("One")
+        let store = ArchiveAccessStore.shared
+        let key = one.canonicalArchiveURL
+        let before = store.writeGrants[key] ?? 0
+        probe.answers = [false]
+        store.acquire(one, bookmarks: bookmarks)
+        defer { store.release(one) }
+        #expect((store.writeGrants[key] ?? 0) == before)
+
+        probe.answers = [true]
+        store.acquire(one, bookmarks: bookmarks)
+        #expect(store.writeGrants[key] == before + 1)
+    }
+
     /// #88: a read-only grant saves no bookmark and lists nothing.
     @Test func noBookmarkIsSavedWithoutWriteAccess() throws {
         let one = try makeArchive("One")
@@ -496,6 +591,12 @@ final class WriteProbe {
         model.load()
         #expect(model.archive == nil)
         #expect(model.openError == ArchiveModel.needsWriteAccess)
+
+        // Once it can write, a second try opens it, as the window's does on a new grant.
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: archive.path)
+        model.load()
+        #expect(model.archive != nil)
+        #expect(model.openError == nil)
     }
 
     private func storedBookmarks() -> [String: Data] {

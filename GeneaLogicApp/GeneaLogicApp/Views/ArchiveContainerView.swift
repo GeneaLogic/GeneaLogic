@@ -155,6 +155,13 @@ struct ArchiveContainerView: View {
                     model.refreshIfChangedExternally()
                 }
             }
+            // Open Archive… on this archive only focuses this window: when it brings the
+            // write access the window lacked, open the archive here (slice 93).
+            .onChange(of: ArchiveAccessStore.shared.writeGrants[url.canonicalArchiveURL]) {
+                guard model.archive == nil else { return }
+                model.load()
+                if model.archive != nil { windowState.load() }
+            }
             .onAppear { model.undoManager = undoManager }
             .onChange(of: undoManager) { _, manager in model.undoManager = manager }
             // Release the access `acquire`d before this window opened — but only if
@@ -171,9 +178,11 @@ struct ArchiveContainerView: View {
                 QuickLookPanel.shared.close(for: model)
                 if ArchiveAccessStore.shared.resignWindow(url, token: windowToken) {
                     let model = model
+                    let token = windowToken
                     Task {
                         await model.writesSettled()
-                        ArchiveAccessStore.shared.release(url)
+                        // Unless a window opened for the archive since has claimed it.
+                        ArchiveAccessStore.shared.release(url, claimedBy: token)
                     }
                 }
             }

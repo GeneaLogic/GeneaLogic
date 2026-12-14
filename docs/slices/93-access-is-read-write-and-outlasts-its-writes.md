@@ -58,6 +58,22 @@ workstream 5 exit review) and [#88](https://github.com/GeneaLogic/GeneaLogic/iss
 4. **A promote follows access.** *Settled by #114.* `reopenRecent` promotes only when
    the store holds the archive after `restore`, whether it took access or already had it.
 
+**Added from `/code-review`:**
+
+- **A closed window's late release spares a window opened since.** Each held entry
+  records the window that claimed it; a container's release after `writesSettled()`
+  ends the access only if it is still that window's. Before, an archive reopened while a
+  closed window's write was running shared the entry, and the late release pulled access
+  from under the new window. (Older than this slice, which routes more releases there.)
+- **Nothing reaches a recents list under read-only access**: `promote` and `noteMove`
+  ask `canWrite`, since the system's list saves its own bookmark from the access in hand.
+- **The window opens its archive when Open Archive… brings write access.** The store
+  counts write grants per archive (`writeGrants`, observed); a container with no archive
+  calls `load()` again, which now clears the last error first. The message no longer
+  says to close the window.
+- **The fallback accepts the same folder spelled another way**, by file identity, as
+  `resolveRecent` does.
+
 ## Out of scope
 
 - **Opening an archive read-only** (a viewer for a locked disk or a shared copy): the

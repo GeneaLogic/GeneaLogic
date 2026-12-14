@@ -113,6 +113,9 @@ final class ArchiveBookmarks {
         // Nothing there: the archive moved, and its bookmark followed it. The window that
         // opens says so, and a dead path mustn't be told to the system.
         guard FileManager.default.fileExists(atPath: url.path) else { return }
+        // Nor one held read-only: the system's list saves its own bookmark from the access
+        // in hand, and the Dock would then reopen it read-only (slice 93's `/code-review`).
+        guard canWrite(url) else { return }
         moveToFront(url.standardizedFileURL.path)
         systemRecents.note(url)
     }
@@ -122,6 +125,7 @@ final class ArchiveBookmarks {
     /// takes the new name, with no second entry, but goes to the front — its list has no
     /// rename (85c's hand-test). Needs `url`'s sandbox access.
     func noteMove(to url: URL) {
+        guard canWrite(url) else { return }
         systemRecents.note(url)
     }
 

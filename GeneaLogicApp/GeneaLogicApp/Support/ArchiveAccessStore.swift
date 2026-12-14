@@ -31,6 +31,7 @@ let accessLog = Logger(subsystem: "app.genealogic.GeneaLogic", category: "access
 /// app-scoped bookmark, and `restore` re-derives a live scope from one when a
 /// restored / reopened window arrives without it (ARCHITECTURE.md §7).
 @MainActor
+@Observable
 final class ArchiveAccessStore {
     static let shared = ArchiveAccessStore()
     private init() {}
@@ -47,15 +48,25 @@ final class ArchiveAccessStore {
         /// (slice 93). Until a claim, the window owes the release (`releaseIfUnclaimed`);
         /// after one, the container does, once its writes have landed.
         var unclaimed = false
+        /// The window that owns this access, and so its release (slice 93's `/code-review`).
+        /// A window that closes resigns at once but releases only after its writes land; by
+        /// then a new window may have claimed the same access, and the release is its own.
+        var claimant: UUID?
     }
 
-    private var held: [URL: Entry] = [:]
+    @ObservationIgnored private var held: [URL: Entry] = [:]
+
+    /// How many opens have brought write access to each archive (canonical URL). A window
+    /// that couldn't open its archive for want of it watches this, and tries again when
+    /// Open Archive… brings it (slice 93's `/code-review`): the open only focuses the window,
+    /// which otherwise kept the message until it was closed.
+    private(set) var writeGrants: [URL: Int] = [:]
 
     /// One live window per archive, keyed by canonical URL → the owning window's
     /// token. Backs `claimWindow`/`resignWindow` — a safety net against a duplicate
     /// window `WindowGroup(for:)` can't dedup on its own (slice 31). See
     /// `claimWindow`.
-    private var windowClaims: [URL: UUID] = [:]
+    @ObservationIgnored private var windowClaims: [URL: UUID] = [:]
 
     // MARK: - Single-window-per-archive registry
 
@@ -80,6 +91,7 @@ final class ArchiveAccessStore {
         if let owner = windowClaims[key], owner != token { return false }
         windowClaims[key] = token
         held[key]?.unclaimed = false
+        held[key]?.claimant = token
         return true
     }
 
@@ -117,10 +129,11 @@ final class ArchiveAccessStore {
             if !bookmarks.canWrite(key) { upgrade(entry, at: key, to: url, bookmarks: bookmarks) }
         } else {
             let started = url.startAccessingSecurityScopedResource()
-            held[key] = Entry(url: url, started: started)
+            held[key] = entry(url, started: started, at: key)
             if !bookmarks.canWrite(key), takeSavedBookmark(for: key, bookmarks: bookmarks) {
                 // The saved bookmark is the good one: leave it as it is.
                 bookmarks.promote(key)
+                writeGrants[key, default: 0] += 1
                 return
             }
         }
@@ -131,6 +144,13 @@ final class ArchiveAccessStore {
         // Record the bookmark from the URL whose access is held, and bump it to the front
         // of recents.
         if let entry = held[key] { bookmarks.remember(entry.url) }
+        writeGrants[key, default: 0] += 1
+    }
+
+    /// A new entry, owned by the window that already holds `key`'s slot, if one does: a
+    /// window showing that it can't reach its archive, which Open Archive… then reaches.
+    private func entry(_ url: URL, started: Bool, at key: URL, unclaimed: Bool = false) -> Entry {
+        Entry(url: url, started: started, unclaimed: unclaimed, claimant: windowClaims[key])
     }
 
     /// Replaces held access that can't write with `url`'s, if that one can.
@@ -141,24 +161,28 @@ final class ArchiveAccessStore {
             return
         }
         if entry.started { entry.url.stopAccessingSecurityScopedResource() }
-        held[key] = Entry(url: url, started: started, unclaimed: entry.unclaimed)
+        held[key] = Entry(
+            url: url, started: started, unclaimed: entry.unclaimed, claimant: entry.claimant)
     }
 
     /// Swaps a read-only open's access for the saved bookmark's, if that one can write
-    /// (#88's repair). Only a bookmark for this very path: one that followed a move is
-    /// another archive's now.
+    /// (#88's repair). Only a bookmark for this very folder: one that followed a move is
+    /// another archive's now. The same folder spelled another way (`/var` and
+    /// `/private/var`, a firmlink) is this one, by file identity, as `resolveRecent` has it.
     private func takeSavedBookmark(for key: URL, bookmarks: ArchiveBookmarks) -> Bool {
-        guard let saved = bookmarks.resolve(key), saved.canonicalArchiveURL == key else {
-            return false
-        }
+        guard let saved = bookmarks.resolve(key) else { return false }
         let started = saved.startAccessingSecurityScopedResource()
-        guard bookmarks.canWrite(key) else {
+        let sameFolder =
+            saved.canonicalArchiveURL == key
+            || ArchiveBookmarks.identity(of: saved) == ArchiveBookmarks.identity(of: key)
+        guard sameFolder, bookmarks.canWrite(key) else {
             if started { saved.stopAccessingSecurityScopedResource() }
             return false
         }
         accessLog.debug("read-only open; the saved bookmark writes: \(key.path, privacy: .public)")
+        let claimant = held[key]?.claimant
         release(key)
-        held[key] = Entry(url: saved, started: started)
+        held[key] = Entry(url: saved, started: started, claimant: claimant)
         return true
     }
 
@@ -195,7 +219,7 @@ final class ArchiveAccessStore {
         let target = resolved.location.canonicalArchiveURL
         guard held[target] == nil else { return Restored(location: target, tookAccess: false) }
         let started = resolved.scoped.startAccessingSecurityScopedResource()
-        held[target] = Entry(url: resolved.scoped, started: started, unclaimed: true)
+        held[target] = entry(resolved.scoped, started: started, at: target, unclaimed: true)
         // Already held, it was opened there, which told the system's list.
         if target != key { bookmarks.noteMove(to: target) }
         return Restored(location: target, tookAccess: true)
@@ -211,7 +235,8 @@ final class ArchiveAccessStore {
     @discardableResult
     func reopenRecent(_ url: URL, bookmarks: ArchiveBookmarks = .shared) -> URL {
         let target = restore(url, bookmarks: bookmarks).location
-        if isHolding(target) { bookmarks.promote(target) }
+        // Not read-only access either: the system's list would save a bookmark from it.
+        if isHolding(target), bookmarks.canWrite(target) { bookmarks.promote(target) }
         return target
     }
 
@@ -231,7 +256,7 @@ final class ArchiveAccessStore {
     /// dominate the suite's runtime.
     func adoptAlreadyReachable(_ url: URL) {
         let key = url.canonicalArchiveURL
-        if held[key] == nil { held[key] = Entry(url: url, started: false) }
+        if held[key] == nil { held[key] = entry(url, started: false, at: key) }
     }
 
     /// Ends access a window's `restore` took, **unless a container claimed the archive**
@@ -243,8 +268,17 @@ final class ArchiveAccessStore {
         release(url)
     }
 
+    /// Ends the access `token`'s window owned, once that window has closed and its writes
+    /// have landed — **unless another window has claimed it since** (slice 93's
+    /// `/code-review`): an archive reopened while a closed window's write was still running
+    /// is held by the same entry, and releasing it then pulled access from under the new
+    /// window.
+    func release(_ url: URL, claimedBy token: UUID) {
+        guard held[url.canonicalArchiveURL]?.claimant == token else { return }
+        release(url)
+    }
+
     /// Ends session access to `url`, balancing any scope `acquire(_:)` started.
-    /// Call this when the archive window closes.
     func release(_ url: URL) {
         let key = url.canonicalArchiveURL
         guard let entry = held.removeValue(forKey: key) else { return }
