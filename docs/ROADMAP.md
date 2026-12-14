@@ -215,9 +215,10 @@ so the rest of `0.1` fills the wait. *Settled 2026-12-07.*
    record's file `path` or `uid` can point outside its folder.
 2. **Enrollment ([#66](https://github.com/GeneaLogic/GeneaLogic/issues/66)): individual.** *Settled 2026-12-12.* Showing "GeneaLogic" as
    the developer would need a legal entity and a D-U-N-S number, and a DMG barely shows
-   the name anyway: it is in the signature, not the first-launch dialog. Membership
-   sits on an Apple Account used for nothing else, so the credentials CI holds reach
-   nothing personal. **Revisit** if a second maintainer needs to sign releases, or if
+   the name anyway: it is in the signature, not the first-launch dialog. CI signs and
+   notarizes with an App Store Connect API key and the exported Developer ID
+   certificate, never an Apple Account password, so a leaked secret can be revoked on
+   its own and reaches no account. **Revisit** if a second maintainer needs to sign releases, or if
    GeneaLogic runs a hosted service that holds other people's data. Then convert the
    membership to an organization rather than moving the app to a new team: the Team
    ID is in every signature and App Group identifier, and converting keeps it.
