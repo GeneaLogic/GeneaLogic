@@ -78,8 +78,8 @@ extension AccessibilityAuditTests {
         XCTAssertEqual(sidebar.value(forKey: "hasKeyboardFocus") as? Bool, true)
     }
 
-    /// Polls `condition` for a few seconds: a zoom animates.
-    private func waitFor(_ condition: () -> Bool) -> Bool {
+    /// Polls `condition` for a few seconds: a zoom animates, a write lands.
+    func waitFor(_ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(3)
         while Date() < deadline {
             if condition() { return true }

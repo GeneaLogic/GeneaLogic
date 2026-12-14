@@ -89,6 +89,89 @@ import Testing
         #expect(model.reviewDecisionsInFlight == 0)
     }
 
+    /// A window on Review with one stated parent-child edge waiting: a record names Ann's
+    /// parent, and both mentions are linked.
+    private func makeRelationshipReview() async throws -> (model: ArchiveModel, root: URL) {
+        let (model, root) = try AppTestSupport.makeModel()
+        await model.act { model.createPerson(given: "Ann", surname: "Roe") }
+        await model.act { model.createPerson(given: "Sam", surname: "Roe") }
+        let ann = try #require(model.persons.first { $0.displayName == "Ann Roe" })
+        let sam = try #require(model.persons.first { $0.displayName == "Sam Roe" })
+        let archive = try #require(model.archive)
+        let artifact = try archive.addArtifact(
+            ArtifactDraft(
+                title: "Baptism", mediaType: .image,
+                personsMentioned: [
+                    PersonMention(
+                        localRef: "p1", nameAsRecorded: "Ann Roe", role: .subject,
+                        informationQuality: .primary),
+                    PersonMention(
+                        localRef: "p2", nameAsRecorded: "Sam Roe", role: .parent,
+                        informationQuality: .primary),
+                ]))
+        try archive.updateMetadata(of: artifact.uid) {
+            $0.mentionRelationships = [
+                MentionRelationship(type: .parentChild, person1Ref: "p2", person2Ref: "p1")
+            ]
+        }
+        for (ref, person) in [("p1", ann.uid), ("p2", sam.uid)] {
+            _ = try archive.link(
+                MentionRef(artifact: artifact.uid, localRef: ref), to: person,
+                reviewedBy: .human("tester"))
+        }
+        model.activeTab = .review
+        model.refreshReviewWorklist()
+        return (model, root)
+    }
+
+    /// The relationships pane's Record and Not This run Review's commands (#110), so a
+    /// decision in flight holds both off: Not This then Record leaves nothing recorded.
+    @Test func aRelationshipRowIsDecidedOnce() async throws {
+        let (model, root) = try await makeRelationshipReview()
+        defer { AppTestSupport.remove(root) }
+        let row = try #require(model.relationshipItems.first)
+
+        await model.act {
+            model.perform(.declineSuggestion, on: .review(row.target))
+            #expect(model.reviewDecisionsInFlight == 1)
+            #expect(!model.canOffer(.acceptSuggestion, on: .review(row.target)))
+            #expect(!model.canOffer(.declineSuggestion, on: .review(row.target)))
+            model.perform(.acceptSuggestion, on: .review(row.target))
+        }
+
+        #expect(model.relationshipItems.isEmpty)
+        #expect(try #require(model.archive).relationships().isEmpty)
+        #expect(model.reviewDecisionsInFlight == 0)
+    }
+
+    /// The duplicates pane's Not a Duplicate runs ⌘⌫'s command (#110), and waits as it
+    /// does; the Keep buttons' merge waits too.
+    @Test func aDuplicateRowIsDecidedOnce() async throws {
+        let (model, root) = try AppTestSupport.makeModel()
+        defer { AppTestSupport.remove(root) }
+        for _ in 0..<2 {
+            await model.act {
+                model.createPerson(given: "Ann", surname: "Roe")
+            }
+        }
+        model.activeTab = .review
+        model.refreshDuplicateCandidates()
+        await model.duplicateScanSettled()
+        let row = try #require(model.duplicateItems.first)
+
+        await model.act {
+            model.perform(.declineSuggestion, on: .review(row.target))
+            #expect(model.reviewDecisionsInFlight == 1)
+            #expect(!model.canOffer(.declineSuggestion, on: .review(row.target)))
+            // Nor can the pair be merged meanwhile (92's `/code-review`).
+            #expect(!model.canOffer(.mergeDuplicate, on: .review(row.target)))
+        }
+
+        #expect(model.reviewDecisionsInFlight == 0)
+        await model.duplicateScanSettled()
+        #expect(model.duplicateItems.isEmpty)
+    }
+
     /// Two records with one name, as a duplicate pair usually is, are told apart.
     @Test func aSameNamedPairIsToldApart() {
         let pair = DuplicateCandidateFixture.item(firstName: "Anna Roe", secondName: "Anna Roe")

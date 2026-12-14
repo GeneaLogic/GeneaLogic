@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GeneaLogicModel
 import SwiftUI
@@ -500,5 +501,51 @@ import Testing
         for command in [ArchiveCommand.deleteArtifact, .deletePerson, .declineSuggestion] {
             #expect(command.textEditingAction != nil)
         }
+    }
+
+    /// The Delete key is ⌘⌫ as the handback compares it (#109). The test above checked
+    /// only the declaration: AppKit reports Delete as U+007F, SwiftUI names it U+0008, and
+    /// the two never matched, so ⌘⌫ in a field ran the tab's delete.
+    @Test func theDeleteKeyMatchesCommandDelete() throws {
+        let commandDelete = KeyboardShortcut(.delete, modifiers: .command)
+        #expect(try Self.key("\u{7F}", code: 51, [.command]).matches(commandDelete))
+        #expect(try !Self.key("\u{7F}", code: 51, []).matches(commandDelete))
+        #expect(try !Self.key("\u{7F}", code: 51, [.command, .shift]).matches(commandDelete))
+        // Forward Delete is a different key.
+        let forward = String(UnicodeScalar(NSDeleteFunctionKey)!)
+        #expect(try !Self.key(forward, code: 117, [.command]).matches(commandDelete))
+        #expect(
+            try Self.key(forward, code: 117, [.command])
+                .matches(KeyboardShortcut(.deleteForward, modifiers: .command)))
+        // Keys SwiftUI and AppKit already agreed on still match.
+        #expect(
+            try Self.key("\r", code: 36, [.command])
+                .matches(KeyboardShortcut(.return, modifiers: .command)))
+        // Shift is in what AppKit reports for a printable key, not in SwiftUI's name
+        // (92's `/code-review`): ⇧⌘N arrives as "N", ⇧⌘[ as "{".
+        #expect(
+            try Self.key("N", code: 45, [.command, .shift])
+                .matches(KeyboardShortcut("n", modifiers: [.command, .shift])))
+        #expect(
+            try Self.key("{", code: 33, [.command, .shift])
+                .matches(KeyboardShortcut("[", modifiers: [.command, .shift])))
+        #expect(try !Self.key("N", code: 45, [.command, .shift]).matches(commandDelete))
+        // A named key with Shift is still its name.
+        let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+        #expect(
+            try Self.key(up, code: 126, [.command, .shift])
+                .matches(KeyboardShortcut(.upArrow, modifiers: [.command, .shift])))
+    }
+
+    /// A key-down as AppKit delivers one: `characters` is what the key types, Shift
+    /// included. The key code is the US layout's, which the printable keys are read from.
+    private static func key(
+        _ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags
+    ) throws -> NSEvent {
+        try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                windowNumber: 0, context: nil, characters: characters,
+                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
     }
 }

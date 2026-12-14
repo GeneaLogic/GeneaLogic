@@ -26,9 +26,13 @@ struct ArtifactDocumentPane: View {
                 } actions: {
                     // The in-pane Attach File…, with the scan options (see `FilesSection`).
                     Button(ArchiveCommand.attachFile.title) {
-                        model.beginAttachOrScan(to: artifactID)
+                        // Offered as every in-pane surface is (`canOffer`), and asked as
+                        // `perform` asks before it opens anything.
+                        if model.canPerform(.attachFile, on: .artifact(artifactID)) {
+                            model.beginAttachOrScan(to: artifactID)
+                        }
                     }
-                    .disabled(!model.canPerform(.attachFile, on: .artifact(artifactID)))
+                    .disabled(!model.canOffer(.attachFile, on: .artifact(artifactID)))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

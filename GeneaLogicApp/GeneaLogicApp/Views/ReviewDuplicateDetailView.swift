@@ -113,6 +113,10 @@ struct ReviewDuplicateDetailView: View {
 
     // MARK: - Actions
 
+    /// A merge is a Review decision, so the Keep buttons wait for one in flight as the
+    /// keys and Not a Duplicate do (92's `/code-review`).
+    private var canMerge: Bool { model.canOffer(.mergeDuplicate, on: .review(item.target)) }
+
     /// Merge asks **which record survives**, because the pair is already known and a picker
     /// over every person in the archive would be answering a question this row has already
     /// answered. Both directions are offered plainly: neither record is "the original" —
@@ -127,11 +131,13 @@ struct ReviewDuplicateDetailView: View {
                         survivor: item.candidate.person1, survivorName: item.firstName,
                         absorbed: item.candidate.person2, absorbedName: item.secondName)
                 }
+                .disabled(!canMerge)
                 Button("Keep “\(item.secondName)”…", systemImage: "arrow.triangle.merge") {
                     pendingMerge = PendingMerge(
                         survivor: item.candidate.person2, survivorName: item.secondName,
                         absorbed: item.candidate.person1, absorbedName: item.firstName)
                 }
+                .disabled(!canMerge)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -139,8 +145,9 @@ struct ReviewDuplicateDetailView: View {
                     ArchiveCommand.declineSuggestion.paneTitle(in: item.target.lane),
                     systemImage: ArchiveCommand.declineSuggestion.systemImage
                 ) {
-                    model.dismissDuplicate(item)
+                    model.perform(.declineSuggestion, on: .review(item.target))
                 }
+                .disabled(!model.canOffer(.declineSuggestion, on: .review(item.target)))
                 Text(
                     "Records that these two are different people, so this pair isn’t "
                         + "offered again — including after you quit. ⌘Z undoes it."

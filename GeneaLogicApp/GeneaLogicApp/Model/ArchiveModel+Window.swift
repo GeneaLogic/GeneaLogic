@@ -86,8 +86,8 @@ extension ArchiveModel {
         case .quickLook where resolvingSelection:
             noteQuickLookable(selectedArtifact, in: &context)
             context.selectedArtifactTitle = selectedArtifact.flatMap(quickLookTitle)
-        case .acceptSuggestion, .declineSuggestion, .confirmCandidate, .rejectCandidate,
-            .recordSuggestedFact, .recordSuggestedRelationship, .dismissSuggestedRelationship:
+        case .acceptSuggestion, .declineSuggestion, .mergeDuplicate, .confirmCandidate,
+            .rejectCandidate, .recordSuggestedFact, .recordSuggestedRelationship, .dismissSuggestedRelationship:
             context.isDecidingReview = reviewDecisionsInFlight > 0
         default: break
         }

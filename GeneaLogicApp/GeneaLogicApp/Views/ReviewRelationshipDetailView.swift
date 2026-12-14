@@ -114,16 +114,18 @@ struct ReviewRelationshipDetailView: View {
                 ArchiveCommand.acceptSuggestion.paneTitle(in: item.target.lane),
                 systemImage: ArchiveCommand.acceptSuggestion.systemImage
             ) {
-                model.confirmSuggestedRelationship(item)
+                model.perform(.acceptSuggestion, on: .review(item.target))
             }
+            .disabled(!model.canOffer(.acceptSuggestion, on: .review(item.target)))
 
             VStack(alignment: .leading, spacing: 4) {
                 Button(
                     ArchiveCommand.declineSuggestion.paneTitle(in: item.target.lane),
                     systemImage: ArchiveCommand.declineSuggestion.systemImage
                 ) {
-                    model.dismissSuggestedRelationship(item)
+                    model.perform(.declineSuggestion, on: .review(item.target))
                 }
+                .disabled(!model.canOffer(.declineSuggestion, on: .review(item.target)))
                 Text(
                     "Records that these documents don’t support this relationship, so it "
                         + "isn’t offered again — including after you quit. It says nothing "
