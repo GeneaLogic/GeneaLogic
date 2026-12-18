@@ -56,6 +56,18 @@ workstream 5 exit review). Step 3 of ROADMAP's order for the rest of `0.1`.
 **Also:** `reviewRows` becomes stored, updated when a lane is assigned, and the count reads
 it. `refresh()`'s and `fileSweepCoalesced`'s comments are corrected (#111).
 
+**Added from `/code-review`** (fork 3 held for a decision, not for what can add or
+re-rank a row):
+
+- **A name's verdicts wait for a match that is running**, which after a decision is none.
+  A verdict only takes candidates away, so it asks for no rescan. An undo, an un-reject or
+  an edit does, and until it lands the row may lack the candidate that belongs on top, so
+  ⌘Z then ⌘↩ could confirm the one below. An undo's own write holds the verdicts off too.
+- **An overtaken answer adds to the last one** rather than replacing it, so a row ⌘Z has
+  returned doesn't leave again, taking the selection, until the next answer.
+- **Confirm and Reject decide the person their item names** (`ReviewTarget.topPerson`), or
+  nobody: an answer can land while a context menu is open.
+
 ## Out of scope
 
 - **The file sweep's coalescing** works and has the poll to drain it; it keeps its own.
@@ -69,7 +81,8 @@ it. `refresh()`'s and `fileSweepCoalesced`'s comments are corrected (#111).
   rebuild lands, not in the same turn.
 - **On opening a window,** the count shows "…" until the names lane's first answer as well
   as the duplicates', and *Nothing to review* waits for both. Later rebuilds show nothing.
-- **Keyboard and VoiceOver:** unchanged, by fork 3.
+- **Keyboard and VoiceOver:** unchanged after a decision, by fork 3. After an undo or an
+  edit, a name's verdicts are dimmed until the match lands.
 - **Restore:** a restored selection on a name waits for its row, as a duplicate's does now.
 
 ## Verification

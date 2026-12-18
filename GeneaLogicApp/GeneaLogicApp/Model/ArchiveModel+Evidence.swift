@@ -118,7 +118,10 @@ extension ArchiveModel {
                 registerLinkRestore(displaced, actionName: actionName)
             }
             registerLinkRedelete(of: decision.link.uid, actionName: actionName)
-            bumpAndRefresh()
+            // Links feed no score, so a verdict only takes candidates away, and Review's
+            // keys go straight on to the next row. A rejection that displaced a
+            // confirmation is the exception: the mention is unresolved again.
+            bumpAndRefresh(rematchingNames: !confirming && !decision.superseded.isEmpty)
             reportDisplacement(decision)
         } failure: { [self] _ in
             // Refresh on failure too, exactly as `resolveMention` and

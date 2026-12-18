@@ -11,6 +11,7 @@ import Testing
     @MainActor
     private final class Gate {
         var applied: [Int] = []
+        var overtaken: [Bool] = []
         private var runs = 0
         private var waiting: CheckedContinuation<Void, Never>?
 
@@ -32,7 +33,11 @@ import Testing
 
     private func make() -> (CoalescedScan<Int>, Gate) {
         let gate = Gate()
-        return (CoalescedScan(scan: gate.scan, apply: { gate.applied.append($0) }), gate)
+        let scan = CoalescedScan(scan: gate.scan) {
+            gate.applied.append($0)
+            gate.overtaken.append($1)
+        }
+        return (scan, gate)
     }
 
     @Test func requestsInOneTurnShareAScan() async {
@@ -48,6 +53,7 @@ import Testing
 
         #expect(scan.started == 1)
         #expect(gate.applied == [1])
+        #expect(gate.overtaken == [false])
         #expect(scan.hasAnswered)
         #expect(!scan.isRunning)
         #expect(scan.task == nil)
@@ -71,6 +77,7 @@ import Testing
 
         #expect(scan.started == 4)
         #expect(gate.applied == [1, 2, 3, 4])
+        #expect(gate.overtaken == [true, true, true, false])
         #expect(!scan.isRunning)
     }
 

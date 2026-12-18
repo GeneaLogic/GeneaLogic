@@ -10,7 +10,8 @@ import Observation
 /// - An answer overtaken by a request is **applied, then the scan runs again**. Discarding
 ///   it starved the lane: edits faster than a sweep left no answer ever shown (#111).
 ///   So `apply` must check the answer against the archive as it is now, not as it was when
-///   the scan read it.
+///   the scan read it, and is told when it was overtaken: such an answer may lack a row
+///   that an undo has since made valid again.
 /// - Nothing is cancelled to start another. The engine's scoring doesn't check for
 ///   cancellation, so a replaced scan would run to its end beside its replacement.
 @MainActor
@@ -33,15 +34,15 @@ final class CoalescedScan<Answer: Sendable> {
     @ObservationIgnored private var isRequestedAgain = false
 
     @ObservationIgnored private let scan: @MainActor () async -> Answer?
-    @ObservationIgnored private let apply: @MainActor (Answer) -> Void
+    @ObservationIgnored private let apply: @MainActor (Answer, _ overtaken: Bool) -> Void
 
     /// - Parameters:
     ///   - scan: Reads the archive and scores it, the slow part off the main actor. `nil`
     ///     when there is nothing left to scan, which ends it.
-    ///   - apply: Shows an answer, possibly an overtaken one.
+    ///   - apply: Shows an answer, and is told if a request overtook it.
     init(
         scan: @escaping @MainActor () async -> Answer?,
-        apply: @escaping @MainActor (Answer) -> Void
+        apply: @escaping @MainActor (Answer, _ overtaken: Bool) -> Void
     ) {
         self.scan = scan
         self.apply = apply
@@ -63,7 +64,7 @@ final class CoalescedScan<Answer: Sendable> {
                 guard !Task.isCancelled else { return }
                 guard let answer else { break }
                 hasAnswered = true
-                apply(answer)
+                apply(answer, isRequestedAgain)
             } while isRequestedAgain
             hasTakenSnapshot = false
             isRequestedAgain = false

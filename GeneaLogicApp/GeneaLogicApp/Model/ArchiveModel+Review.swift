@@ -1,6 +1,7 @@
 import Foundation
 import GeneaLogicArchive
 import GeneaLogicExtract
+import GeneaLogicMatch
 import GeneaLogicModel
 
 extension ArchiveModel {
@@ -74,7 +75,10 @@ extension ArchiveModel {
     /// **The matching is off the main actor** (slice 94, #63). It grows with unresolved
     /// names × people, 300 ms for 100 × 413, and every edit paid it. The facts and
     /// relationships lanes are linear, a few milliseconds, and stay here.
-    func refreshReviewWorklist() {
+    ///
+    /// While it runs, a name's verdicts wait (`isMatchingNames`): after an undo or an edit
+    /// its row may lack the candidate that belongs on top.
+    func refreshReviewWorklist(rematchingNames: Bool = true) {
         hasLoadedReviewWorklist = true
         guard let archive else {
             nameScan.cancel()
@@ -89,14 +93,41 @@ extension ArchiveModel {
         showNames(archive, links: links)
         refreshFactSuggestions(archive, links: links.filter { !$0.isRejection })
         refreshRelationshipSuggestions(archive)
-        nameScan.request()
+        if rematchingNames { nameScan.request() }
     }
 
     /// Takes the matcher's answer, which may predate edits made while it ran.
-    func receiveNames(_ answer: [MentionSuggestions]) {
-        nameAnswer = answer
+    ///
+    /// An `overtaken` one is added to the last rather than replacing it: a name confirmed
+    /// when the scan read the archive, and unconfirmed since, would otherwise leave the
+    /// list until the next answer, and take the selection off its row (94's
+    /// `/code-review`). What has truly gone goes with the first answer not overtaken.
+    func receiveNames(_ answer: [MentionSuggestions], overtaken: Bool) {
+        nameAnswer = overtaken ? Self.adding(nameAnswer, to: answer) : answer
         guard let archive else { return }
-        showNames(archive, links: answer.isEmpty ? [] : archive.links(includeRejected: true))
+        showNames(archive, links: nameAnswer.isEmpty ? [] : archive.links(includeRejected: true))
+    }
+
+    /// `answer`, with the mentions and candidates only `previous` has. `showNames` orders
+    /// the mentions; the candidates are ranked here, as the matcher ranks them.
+    private static func adding(
+        _ previous: [MentionSuggestions], to answer: [MentionSuggestions]
+    ) -> [MentionSuggestions] {
+        var missing = Dictionary(
+            previous.map { ($0.mention, $0.candidates) }, uniquingKeysWith: { first, _ in first })
+        let merged = answer.map { group in
+            guard let old = missing.removeValue(forKey: group.mention) else { return group }
+            let known = Set(group.candidates.map(\.personID))
+            let extra = old.filter { !known.contains($0.personID) }
+            guard !extra.isEmpty else { return group }
+            return MentionSuggestions(
+                mention: group.mention,
+                candidates: (group.candidates + extra).sorted {
+                    ($1.match.aggregateConfidence, $0.personID.raw)
+                        < ($0.match.aggregateConfidence, $1.personID.raw)
+                })
+        }
+        return merged + previous.filter { missing[$0.mention] != nil }
     }
 
     /// Reads and scores the names lane, off the main actor.
@@ -122,7 +153,8 @@ extension ArchiveModel {
     /// Run on every `refresh()`, so a decided row leaves in the turn its write lands
     /// though the next answer is still being computed, and Review's keys need not wait for
     /// it; and on every answer, so one computed before a decision can't bring its row back.
-    /// What an edit *adds* (a row ⌘Z returns, a new score) comes with the next answer.
+    /// What an edit *adds* (a row ⌘Z returns, a new score) comes with the next answer, and
+    /// until then the verdicts wait (`isMatchingNames`).
     private func showNames(_ archive: Archive, links: [EvidenceLink]) {
         guard !nameAnswer.isEmpty else {
             reviewItems = []
@@ -141,13 +173,15 @@ extension ArchiveModel {
         // Cached per artifact: a record carrying five mentions is one decode, not five.
         var records: [ArtifactID: Artifact?] = [:]
 
-        reviewItems = nameAnswer.compactMap { group in
+        // Document order, the matcher's own: imposed here too, since an overtaken answer's
+        // mentions and the last one's are drawn together.
+        let rows = nameAnswer.compactMap { group -> (position: Int, item: ReviewItem)? in
             guard !resolved.contains(group.mention) else { return nil }
             let artifactID = group.mention.artifact
             let record = records[artifactID] ?? archive.artifact(withID: artifactID)
             records[artifactID] = .some(record)
             guard let record,
-                let mention = record.personsMentioned.first(
+                let position = record.personsMentioned.firstIndex(
                     where: { $0.localRef == group.mention.localRef })
             else { return nil }
 
@@ -159,13 +193,18 @@ extension ArchiveModel {
                 else { return nil }
                 return ReviewCandidate(suggestion: candidate, person: person)
             }
-            return ReviewItem(
+            let item = ReviewItem(
                 mention: group.mention,
                 artifactTitle: record.title,
-                recordedMention: mention,
+                recordedMention: record.personsMentioned[position],
                 candidates: candidates,
                 rejectedLinks: candidates.isEmpty ? tombstones : [])
+            return (position, item)
         }
+        reviewItems = rows.sorted {
+            ($0.item.mention.artifact.raw, $0.position)
+                < ($1.item.mention.artifact.raw, $1.position)
+        }.map(\.item)
     }
 
     // MARK: - Review's commands (slice 83)
@@ -287,11 +326,16 @@ extension ArchiveModel {
         }
     }
 
+    /// On a name row, decides the candidate `target` was drawn with, whose name its menu
+    /// item shows, and nothing if they are no longer offered: an answer landing while the
+    /// menu is open can put someone else on top.
     private func accept(_ target: ReviewTarget) {
         switch target.lane {
         case .name:
             guard let item = reviewItems.first(where: { $0.id == target.id }),
-                let top = item.candidates.first
+                let top = item.candidates.first(where: {
+                    $0.suggestion.personID == target.topPerson
+                })
             else { return }
             confirmSuggestion(top.suggestion)
         case .facts:
@@ -318,7 +362,9 @@ extension ArchiveModel {
         switch target.lane {
         case .name:
             guard let item = reviewItems.first(where: { $0.id == target.id }),
-                let top = item.candidates.first
+                let top = item.candidates.first(where: {
+                    $0.suggestion.personID == target.topPerson
+                })
             else { return }
             rejectSuggestion(top.suggestion)
         case .relationship:
@@ -542,9 +588,20 @@ extension ArchiveModel {
         refreshDuplicateCandidates()
     }
 
-    /// Takes the sweep's answer, which may predate edits made while it ran.
-    func receiveDuplicates(_ answer: [DuplicateCandidate]) {
-        duplicateAnswer = answer
+    /// Takes the sweep's answer, which may predate edits made while it ran. An `overtaken`
+    /// one keeps the pairs only the last answer has, as `receiveNames` does.
+    func receiveDuplicates(_ answer: [DuplicateCandidate], overtaken: Bool) {
+        if overtaken {
+            let known = Set(answer.map { [$0.person1, $0.person2] })
+            let extra = duplicateAnswer.filter { !known.contains([$0.person1, $0.person2]) }
+            // The sweep's own ranking.
+            duplicateAnswer = (answer + extra).sorted {
+                ($1.match.aggregateConfidence, $0.person1.raw, $0.person2.raw)
+                    < ($0.match.aggregateConfidence, $1.person1.raw, $1.person2.raw)
+            }
+        } else {
+            duplicateAnswer = answer
+        }
         showDuplicates()
     }
 

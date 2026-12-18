@@ -4699,10 +4699,12 @@ been two slices.
   background answer is shown **through the archive as it is now**. Review's names and
   duplicates lanes keep the matcher's last answer and draw it less whatever no longer
   holds (`showNames`, `showDuplicates`), on every `refresh()` and every landing. So a
-  decided row leaves in the turn its write lands, Review's keys don't wait for a rebuild
-  (#63 had proposed they should), and an overtaken answer is shown, then scanned again,
-  rather than discarded, which starved the lane. Anything an edit *adds* comes with the
-  next answer. `CoalescedScan` is the one scheduler for both: requests made before the
+  decided row leaves in the turn its write lands and the keys go straight on (a verdict
+  asks for no rescan), and an overtaken answer is shown, then scanned again, rather than
+  discarded, which starved the lane. **Filtering can only take away:** what an undo or an
+  edit *adds* comes with the next answer, so until then a name's verdicts wait
+  (`isMatchingNames`) and an overtaken answer keeps the last one's rows
+  (`/code-review`: ⌘Z then ⌘↩ confirmed the wrong person). `CoalescedScan` is the one scheduler for both: requests made before the
   snapshot share a scan, so a person write no longer sweeps twice. **Gotcha:** matching
   off the main thread isn't enough while it scores under `Archive`'s lock, since the next
   main-thread read waits it out; hence `linkSuggestionInput()` and the pure

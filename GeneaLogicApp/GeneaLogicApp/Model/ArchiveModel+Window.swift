@@ -22,7 +22,8 @@ extension ArchiveModel {
             selectedPerson: selectedPerson, personCount: persons.count,
             isPresentingModal: isPresentingModal, inspectorVisible: inspectorVisible,
             selectedReview: selectedReviewRow, treeFocus: treeFocus, treeDepths: treeDepths,
-            trashCount: trashCount, isDecidingReview: reviewDecisionsInFlight > 0)
+            trashCount: trashCount, isDecidingReview: reviewDecisionsInFlight > 0,
+            isMatchingNames: nameScan.isRunning)
         noteQuickLookable(selectedArtifact, in: &context)
         context.selectedArtifactTitle = selectedArtifact.flatMap(quickLookTitle)
         return context
@@ -89,6 +90,11 @@ extension ArchiveModel {
         case .acceptSuggestion, .declineSuggestion, .mergeDuplicate, .confirmCandidate,
             .rejectCandidate, .recordSuggestedFact, .recordSuggestedRelationship, .dismissSuggestedRelationship:
             context.isDecidingReview = reviewDecisionsInFlight > 0
+        default: break
+        }
+        switch command {
+        case .acceptSuggestion, .declineSuggestion, .confirmCandidate, .rejectCandidate:
+            context.isMatchingNames = nameScan.isRunning
         default: break
         }
         return context

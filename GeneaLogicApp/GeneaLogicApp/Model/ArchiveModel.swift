@@ -279,7 +279,7 @@ final class ArchiveModel {
     /// The names lane's matching, in the background (slice 94).
     @ObservationIgnored private(set) lazy var nameScan = CoalescedScan<[MentionSuggestions]>(
         scan: { [weak self] in await self?.scanNames() },
-        apply: { [weak self] in self?.receiveNames($0) })
+        apply: { [weak self] in self?.receiveNames($0, overtaken: $1) })
 
     /// Whether the window's first names answer is still on its way, so the worklist can't
     /// yet say there is nothing to review.
@@ -319,7 +319,7 @@ final class ArchiveModel {
     /// The duplicates sweep, in the background.
     @ObservationIgnored private(set) lazy var duplicateScan = CoalescedScan<[DuplicateCandidate]>(
         scan: { [weak self] in await self?.scanDuplicates() },
-        apply: { [weak self] in self?.receiveDuplicates($0) })
+        apply: { [weak self] in self?.receiveDuplicates($0, overtaken: $1) })
 
     /// Whether a duplicate scan is running right now. Drives the lane's progress
     /// affordance — this sweep is the only one in the app a user can be made to wait for.
@@ -596,7 +596,9 @@ final class ArchiveModel {
     /// were possible only because this was reachable and has the more inviting
     /// name — so the fix is to make the wrong call unavailable rather than to
     /// remember not to make it.
-    private func refresh() {
+    ///
+    /// `rematchingNames`: see `bumpAndRefresh`.
+    private func refresh(rematchingNames: Bool) {
         guard let archive else { return }
         artifacts = archive.artifacts()
         // Drop any selected tags that no longer exist on any artifact (e.g. an
@@ -628,7 +630,7 @@ final class ArchiveModel {
         // After the people list, which the worklist's candidate names read. Every window
         // loads the worklist at open since slice 84, for Review's count in the sidebar.
         // The matching is in the background (slice 94).
-        if hasLoadedReviewWorklist { refreshReviewWorklist() }
+        if hasLoadedReviewWorklist { refreshReviewWorklist(rematchingNames: rematchingNames) }
     }
 
     /// Marks a mutation as committed (bumping `mutationVersion` so the detail pane
@@ -640,9 +642,13 @@ final class ArchiveModel {
     /// change. That is enforcement rather than convention — the previous wording
     /// already called this the single chokepoint, and two call sites bypassed it
     /// anyway.
-    func bumpAndRefresh() {
+    ///
+    /// `rematchingNames` is `false` only for a write that can do no more than take
+    /// candidates off Review's names lane, as a verdict does: filtering the last answer is
+    /// then exact, and a rescan would hold off Review's keys for nothing.
+    func bumpAndRefresh(rematchingNames: Bool = true) {
         mutationVersion += 1
-        refresh()
+        refresh(rematchingNames: rematchingNames)
     }
 
     /// Marks a mutation as committed **without** re-reading the archive — for a write that
@@ -685,7 +691,8 @@ final class ArchiveModel {
     private var mutationsInFlight = 0
 
     /// How many of the in-flight mutations are a Review decision run by its command
-    /// (slice 83). Review's two verbs wait for these, and for nothing else: an import or a
+    /// (slice 83), or an undo step. Review's two verbs wait for these, and for no other
+    /// write: an import or a
     /// wait on another process's lock is no reason to refuse a verdict.
     private(set) var reviewDecisionsInFlight = 0
 
@@ -918,11 +925,19 @@ final class ArchiveModel {
     ///
     /// The pairing with `setActionName` used to be repeated at all 23 sites, and
     /// is now impossible to forget.
+    ///
+    /// The step's write holds off Review's verdicts, as a decision's does (94's
+    /// `/code-review`): until it lands, the row it changes shows what it is undoing, and
+    /// ⌘↩ straight after ⌘Z would decide that.
     func registerUndoStep(
         actionName: String, _ body: @escaping @MainActor (ArchiveModel) -> Void
     ) {
         guard let undoManager else { return }
-        undoManager.registerUndo(withTarget: self) { model in body(model) }
+        undoManager.registerUndo(withTarget: self) { model in
+            model.marksNextMutationAsReviewDecision = true
+            body(model)
+            model.marksNextMutationAsReviewDecision = false
+        }
         undoManager.setActionName(actionName)
     }
 }
