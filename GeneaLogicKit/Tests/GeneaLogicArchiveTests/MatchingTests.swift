@@ -500,6 +500,54 @@ import Testing
         #expect(archive.suggestLinks().isEmpty)
     }
 
+    // MARK: - The snapshot / score split (slice 94)
+
+    /// Scoring a snapshot gives exactly what the direct call gives, with a resolved
+    /// mention, a rejected pair and an unmatched name in it, and under the parameters the
+    /// snapshot doesn't bake in.
+    @Test func scoringAWorklistSnapshotMatchesTheDirectCall() throws {
+        let archive = try Archive.create(at: TestSupport.makeTempDirectory())
+        let marcus = try archive.addPerson(.sample(given: "Marcus", surname: "Hanner"))
+        _ = try archive.addPerson(.sample(given: "Marcus", surname: "Hanner"))
+        let deed = try archive.addArtifact(
+            .sample(
+                title: "Deed",
+                personsMentioned: [
+                    mention("p1", "Marcus Hanner"), mention("p2", "Marcus Hanner"),
+                    mention("p3", "Zelig Sternfeld"),
+                ]))
+        let census = try archive.addArtifact(
+            .sample(title: "Census", personsMentioned: [mention("p1", "Marcus Hanner")]))
+        try archive.link(MentionRef(artifact: deed.uid, localRef: "p1"), to: marcus.uid)
+        try archive.link(MentionRef(artifact: census.uid, localRef: "p1"), to: marcus.uid)
+        try archive.reject(MentionRef(artifact: deed.uid, localRef: "p2"), as: marcus.uid)
+
+        let input = archive.linkSuggestionInput()
+        let scored = Archive.suggestLinks(in: input)
+
+        #expect(scored.map(\.mention.localRef) == ["p2", "p3"])
+        #expect(scored.map(\.candidates.count) == [1, 0])
+        #expect(scored == archive.suggestLinks())
+        #expect(
+            Archive.suggestLinks(in: input, minimumConfidence: 0, limit: 1)
+                == archive.suggestLinks(minimumConfidence: 0, limit: 1))
+    }
+
+    /// A snapshot doesn't see a later decision, so whoever holds one across a suspension
+    /// has to check its answer against the archive as it is then.
+    @Test func aWorklistSnapshotDoesNotSeeALaterDecision() throws {
+        let archive = try Archive.create(at: TestSupport.makeTempDirectory())
+        let marcus = try archive.addPerson(.sample(given: "Marcus", surname: "Hanner"))
+        let deed = try archive.addArtifact(
+            .sample(personsMentioned: [mention("p1", "Marcus Hanner")]))
+
+        let input = archive.linkSuggestionInput()
+        try archive.link(MentionRef(artifact: deed.uid, localRef: "p1"), to: marcus.uid)
+
+        #expect(Archive.suggestLinks(in: input).count == 1)
+        #expect(archive.suggestLinks().isEmpty)
+    }
+
     // MARK: - Ranking, thresholds, limits
 
     @Test func ranksByConfidenceAndBreaksTiesDeterministically() throws {

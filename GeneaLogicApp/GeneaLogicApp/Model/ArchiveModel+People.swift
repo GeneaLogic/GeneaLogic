@@ -90,9 +90,6 @@ extension ArchiveModel {
             // tree is People too, and the new person becomes its focus there.
             if activeTab.section != .people { pendingTab = .people }
             bumpAndRefresh()
-            // A new person can *be* a duplicate — that is the case the lane exists for,
-            // and the one the somebody-new path creates by accident.
-            refreshDuplicateCandidatesIfShown()
         }
     }
 
@@ -107,10 +104,6 @@ extension ArchiveModel {
             registerPersonRestore(removed, actionName: "Delete Person")
             bumpAndRefresh()
             Announcement.post("Person deleted.")
-            // Same reason as the merge: a duplicates row naming a deleted person offers a
-            // merge that can only throw.
-            dropDuplicateRows(naming: id)
-            refreshDuplicateCandidatesIfShown()
         }
     }
 
@@ -203,7 +196,6 @@ extension ArchiveModel {
             try archive.restorePerson(person)
         } commit: { [self] _ in
             bumpAndRefresh()
-            refreshDuplicateCandidatesIfShown()
         }
     }
 
@@ -227,10 +219,6 @@ extension ArchiveModel {
             } commit: { person in
                 removed.person = person
                 model.bumpAndRefresh()
-                // Same structural change as `deletePerson`, so the same two steps: drop
-                // the rows that are now impossible, then re-score the rest.
-                model.dropDuplicateRows(naming: id)
-                model.refreshDuplicateCandidatesIfShown()
             } failure: { error in
                 guard case ArchiveError.personNotFound = error else { return false }
                 model.showInfo(
@@ -268,16 +256,12 @@ extension ArchiveModel {
                 Announcement.post(
                     "Merged into \(decision.survivor.displayName ?? "the person kept").")
             }
-            // The absorbed person is gone, so any duplicates row naming them now offers an
-            // impossible operation — and every *other* pair's score moved too, since the
-            // survivor absorbed a second record's names and facts.
-            dropDuplicateRows(naming: absorbed)
-            refreshDuplicateCandidatesIfShown()
             reportMerge(decision)
         } failure: { [self] error in
             // The cascade writes before it deletes (45d's ordering), so a throw can leave
             // real changes on disk — show them either way, rather than a pane still
-            // drawing the pre-merge archive.
+            // drawing the pre-merge archive. The re-scan is asked for because a cascade cut
+            // short can change links and relationships, which the people list doesn't show.
             defer {
                 bumpAndRefresh()
                 refreshDuplicateCandidatesIfShown()
@@ -317,8 +301,6 @@ extension ArchiveModel {
             try archive.revertMerge(decision)
         } commit: { [self] _ in
             bumpAndRefresh()
-            // The absorbed person exists again, so the pair is a candidate again.
-            refreshDuplicateCandidatesIfShown()
         } failure: { [self] _ in
             refreshDuplicateCandidatesIfShown()
             return false
@@ -338,8 +320,6 @@ extension ArchiveModel {
             } commit: { decision in
                 redone.decision = decision
                 model.bumpAndRefresh()
-                model.dropDuplicateRows(naming: absorbed)
-                model.refreshDuplicateCandidatesIfShown()
             } failure: { error in
                 guard case ArchiveError.personNotFound = error else { return false }
                 model.showInfo(

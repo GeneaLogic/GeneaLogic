@@ -4695,6 +4695,20 @@ been two slices.
   system's recents list mints its own bookmark, so `promote` and `noteMove` need write
   access too; and a window that failed for want of it reloads on the store's
   `writeGrants`, since a second open only focuses it.
+- **94 — Review keeps up with edits** (engine API + app; #111, #63). **The invariant:** a
+  background answer is shown **through the archive as it is now**. Review's names and
+  duplicates lanes keep the matcher's last answer and draw it less whatever no longer
+  holds (`showNames`, `showDuplicates`), on every `refresh()` and every landing. So a
+  decided row leaves in the turn its write lands, Review's keys don't wait for a rebuild
+  (#63 had proposed they should), and an overtaken answer is shown, then scanned again,
+  rather than discarded, which starved the lane. Anything an edit *adds* comes with the
+  next answer. `CoalescedScan` is the one scheduler for both: requests made before the
+  snapshot share a scan, so a person write no longer sweeps twice. **Gotcha:** matching
+  off the main thread isn't enough while it scores under `Archive`'s lock, since the next
+  main-thread read waits it out; hence `linkSuggestionInput()` and the pure
+  `suggestLinks(in:)`, 45m's split again. **Also fixed:** a pair dismissed during a sweep
+  came back when it landed. Main-thread cost of an edit, 413 people and 100 open names,
+  Debug: about 1.17 s → 45 ms, of which 7 ms is the answer landing.
 
 ## Carryovers and parked work
 

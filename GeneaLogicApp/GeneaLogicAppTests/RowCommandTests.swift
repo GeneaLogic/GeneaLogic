@@ -391,7 +391,7 @@ import Testing
         _ = try #require(model.archive).addArtifact(
             ArtifactDraft(title: "Census", mediaType: .image, personsMentioned: [mention]))
         model.activeTab = .review
-        model.refreshReviewWorklist()
+        await model.reviewWorklistRefreshed()
         return (model, root, try #require(model.reviewItems.first))
     }
 
@@ -460,7 +460,7 @@ import Testing
         defer { AppTestSupport.remove(root) }
         let top = try #require(row.candidates.first)
         await model.act { model.confirmSuggestion(top.suggestion) }
-        model.refreshReviewWorklist()
+        await model.reviewWorklistRefreshed()
         let lane = try #require(model.factItems.first)
         let suggestion = try #require(lane.suggestions.first)
         let personID = top.suggestion.personID

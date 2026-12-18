@@ -619,8 +619,7 @@ private struct OpenArchiveView: View {
                 .id(selectedDuplicateItem.id)
         } else {
             ReviewDetailPlaceholder(
-                hasWork: !model.reviewItems.isEmpty || !model.factItems.isEmpty
-                    || !model.relationshipItems.isEmpty || !model.duplicateItems.isEmpty)
+                hasWork: !model.reviewRows.isEmpty || model.isAwaitingNames)
         }
     }
 

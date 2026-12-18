@@ -265,12 +265,6 @@ extension ArchiveModel {
             if let link { registerLinkRedelete(of: link.uid, actionName: actionName) }
             if let failure = partial.failure { actionError = describe(failure) }
             bumpAndRefresh()
-            // *Somebody new* is the most likely way to mint a duplicate — the user did not
-            // recognize a person the archive already holds — so the lane re-scans here.
-            refreshDuplicateCandidatesIfShown()
-        } failure: { [self] _ in
-            refreshDuplicateCandidatesIfShown()
-            return false
         }
     }
 

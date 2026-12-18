@@ -127,19 +127,52 @@ extension Archive {
         minimumConfidence: Int = Archive.defaultMinimumConfidence,
         limit: Int? = nil
     ) -> [MentionSuggestions] {
+        Self.suggestLinks(
+            in: linkSuggestionInput(), minimumConfidence: minimumConfidence, limit: limit)
+    }
+
+    /// Everything the archive-wide ``suggestLinks(minimumConfidence:limit:)`` needs, read
+    /// in **one pass under the lock** so the scoring can run without holding it.
+    ///
+    /// ``duplicateScanInput()``'s split, for the same reason (slice 94): scoring is most of
+    /// the cost (285 of 300 ms with 100 unresolved names among 413 people), and inside
+    /// `withIndex` it held the lock every other read waits for, whatever thread it ran on.
+    ///
+    /// A snapshot: a later write is not reflected, and the answer is re-derived by taking a
+    /// fresh one.
+    public func linkSuggestionInput() -> LinkSuggestionInput {
         withIndex { index in
             let corpus = (try? MatchCorpus.forSuggestion(index: index)) ?? MatchCorpus.empty
+            // Only the records with a name still to match, so the snapshot doesn't hold
+            // every transcript in the archive for the length of a scan.
+            let unresolved = ((try? index.allArtifacts()) ?? []).filter { artifact in
+                artifact.personsMentioned.contains {
+                    !corpus.resolvedMentions.contains(
+                        MentionRef(artifact: artifact.uid, localRef: $0.localRef))
+                }
+            }
             // `allArtifacts()` has no `ORDER BY`, and SQLite's unordered row order is
             // unspecified — a queue that reshuffled between launches for no reason the
             // user could see would be a bug, so the order is imposed here rather than
             // inherited from the index.
-            let artifacts = ((try? index.allArtifacts()) ?? []).sorted { $0.uid.raw < $1.uid.raw }
-            return corpus.groupedSuggestions(
-                persons: corpus.persons,
-                artifacts: artifacts,
-                minimumConfidence: minimumConfidence,
-                limit: limit)
+            return LinkSuggestionInput(
+                corpus: corpus, artifacts: unresolved.sorted { $0.uid.raw < $1.uid.raw })
         }
+    }
+
+    /// Scores a snapshot. **Pure** — no archive, no lock, no I/O — which is what lets a
+    /// caller run it off the main actor. The same results, in the same order, as
+    /// ``suggestLinks(minimumConfidence:limit:)``, which is this over a fresh snapshot.
+    public static func suggestLinks(
+        in input: LinkSuggestionInput,
+        minimumConfidence: Int = Archive.defaultMinimumConfidence,
+        limit: Int? = nil
+    ) -> [MentionSuggestions] {
+        input.corpus.groupedSuggestions(
+            persons: input.corpus.persons,
+            artifacts: input.artifacts,
+            minimumConfidence: minimumConfidence,
+            limit: limit)
     }
 
     /// Scores one specific mention against one specific person, whatever their
@@ -417,6 +450,18 @@ public struct MentionSuggestions: Sendable, Equatable {
     }
 }
 
+// MARK: - LinkSuggestionInput
+
+/// A lock-free snapshot of what the archive-wide suggestion pass scores — see
+/// ``Archive/linkSuggestionInput()`` for why it exists. Opaque, as ``DuplicateScanInput``
+/// is: a caller only carries it to
+/// ``Archive/suggestLinks(in:minimumConfidence:limit:)``, possibly across a suspension.
+public struct LinkSuggestionInput: Sendable {
+    let corpus: MatchCorpus
+    /// The records with an unresolved mention, in `uid` order.
+    let artifacts: [Artifact]
+}
+
 // MARK: - Projection
 
 /// The conclusions side of the archive, read once and shaped for projection.
@@ -431,7 +476,7 @@ public struct MentionSuggestions: Sendable, Equatable {
 /// Internal rather than file-private since slice 45j: `Archive+Duplicates.swift` needs
 /// `personView(of:)` and the relationship buckets behind it, and the alternative was a
 /// second projection of the same records that could drift from this one.
-struct MatchCorpus {
+struct MatchCorpus: Sendable {
     var persons: [Person]
     var personsByID: [PersonID: Person]
 
@@ -465,7 +510,7 @@ struct MatchCorpus {
     /// decode one or none.
     var places: PlaceVocabulary
 
-    struct RejectedPair: Hashable {
+    struct RejectedPair: Hashable, Sendable {
         var mention: MentionRef
         var personID: PersonID
     }

@@ -21,7 +21,7 @@ import Testing
         _ = try #require(model.archive).addArtifact(
             ArtifactDraft(title: "Census", mediaType: .image, personsMentioned: [mention]))
         model.activeTab = .review
-        model.refreshReviewWorklist()
+        await model.reviewWorklistRefreshed()
         return (model, root)
     }
 
@@ -120,7 +120,7 @@ import Testing
                 reviewedBy: .human("tester"))
         }
         model.activeTab = .review
-        model.refreshReviewWorklist()
+        await model.reviewWorklistRefreshed()
         return (model, root)
     }
 

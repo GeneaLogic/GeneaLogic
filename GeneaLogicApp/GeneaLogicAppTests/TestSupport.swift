@@ -217,7 +217,14 @@ extension ArchiveModel {
     /// Waits for the duplicates scan, and any scan it was asked to run again.
     @MainActor
     func duplicateScanSettled() async {
-        while let task = duplicateScanTask { await task.value }
+        while let task = duplicateScan.task { await task.value }
+    }
+
+    /// Rebuilds the worklist and waits for the names lane's matching (slice 94).
+    @MainActor
+    func reviewWorklistRefreshed() async {
+        refreshReviewWorklist()
+        while let task = nameScan.task { await task.value }
     }
 
     /// Waits for the out-of-band staleness check to finish (slice 60).
@@ -231,7 +238,8 @@ extension ArchiveModel {
         await reconcileTask?.value
     }
 
-    /// Waits until no mutation is in flight.
+    /// Waits until no mutation is in flight, nor the names matching one asked for
+    /// (slice 94): a row an undo brings back arrives with its answer.
     ///
     /// Polls rather than awaiting a signal because `mutate` deliberately exposes
     /// no completion handle — the app never needs one, and adding it to the
@@ -258,11 +266,13 @@ extension ArchiveModel {
     /// `AppTestSupport.poll`.
     @MainActor
     func settle(timeout: Duration = .seconds(10)) async {
-        let settled = await AppTestSupport.poll(for: timeout) { !hasMutationsInFlight }
+        let settled = await AppTestSupport.poll(for: timeout) {
+            !hasMutationsInFlight && !nameScan.isRunning
+        }
         if !settled {
             Issue.record(
                 """
-                A mutation did not finish within \(timeout), so this test is about to \
+                A mutation, or the names matching after it, did not finish within \(timeout), so this test is about to \
                 assert against a half-applied model. Treat any failure below as a \
                 consequence of this, not as its cause.
                 """)

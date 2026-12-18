@@ -187,12 +187,12 @@ import Testing
             informationQuality: .secondary)
         _ = try #require(model.archive).addArtifact(
             ArtifactDraft(title: "Census", mediaType: .image, personsMentioned: [census, witness]))
-        model.refreshReviewWorklist()
+        await model.reviewWorklistRefreshed()
         // Linking the census's subject leaves its occupation to record: the facts lane.
         let subject = try #require(model.reviewItems.first { $0.recordedName == "Ann Roe" })
         let top = try #require(subject.candidates.first)
         await model.act { model.confirmSuggestion(top.suggestion) }
-        model.refreshReviewWorklist()
+        await model.reviewWorklistRefreshed()
         return (model, root)
     }
 
@@ -378,7 +378,7 @@ import Testing
         await model.act { model.createPerson(given: "Ann", surname: "Roe") }
         model.refreshDuplicateCandidates()
         await model.duplicateScanSettled()
-        let before = model.duplicateScansStarted
+        let before = model.duplicateScan.started
         let id = try #require(model.persons.first?.uid)
 
         await model.act {
@@ -386,30 +386,7 @@ import Testing
         }
         await model.duplicateScanSettled()
 
-        #expect(model.duplicateScansStarted > before)
-    }
-
-    /// One scan at a time (84's `/code-review`): requests during one run it once more,
-    /// rather than each starting a quadratic sweep of its own.
-    @Test func scanRequestsDuringAScanRunOnceMore() async throws {
-        let (model, root) = try AppTestSupport.makeModel()
-        defer { AppTestSupport.remove(root) }
-        await model.act { model.createPerson(given: "Ann", surname: "Roe") }
-        await model.act { model.createPerson(given: "Anne", surname: "Roe") }
-        await model.duplicateScanSettled()
-        let before = model.duplicateScansStarted
-
-        model.refreshDuplicateCandidates()
-        model.refreshDuplicateCandidates()
-        model.refreshDuplicateCandidates()
-        #expect(model.duplicateScansStarted == before + 1)
-        #expect(model.duplicateScanRequested)
-
-        await model.duplicateScanSettled()
-        #expect(model.duplicateScansStarted == before + 2)
-        #expect(!model.duplicateScanRequested)
-        #expect(!model.isScanningDuplicates)
-        #expect(model.hasScannedDuplicates)
+        #expect(model.duplicateScan.started > before)
     }
 }
 
