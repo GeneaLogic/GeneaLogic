@@ -215,6 +215,24 @@ import Testing
         #expect(context.isAvailable(.somebodyNew))
     }
 
+    /// After an undo or an edit a name row may lack its true top candidate until the names
+    /// are matched again (94's `/code-review`). The other lanes don't depend on it.
+    @Test func onlyANamesVerdictsWaitForTheNamesToBeMatched() {
+        var context = context(on: .review)
+        context.isMatchingNames = true
+        for (lane, waits) in [
+            (ReviewLane.name(hasCandidates: true), true), (.facts, false), (.relationship, false),
+        ] {
+            context.selectedReview = ReviewTarget(id: "r", lane: lane)
+            #expect(context.isAvailable(.acceptSuggestion) == !waits)
+        }
+        context.selectedReview = ReviewTarget(id: "r", lane: .duplicate)
+        #expect(context.isAvailable(.declineSuggestion))
+        context.selectedReview = ReviewTarget(id: "r", lane: .name(hasCandidates: true))
+        #expect(!context.isAvailable(.declineSuggestion))
+        #expect(context.isAvailable(.somebodyNew))
+    }
+
     // MARK: - Tree (slice 83)
 
     @Test func theDepthItemsGreyAtTheEnds() {

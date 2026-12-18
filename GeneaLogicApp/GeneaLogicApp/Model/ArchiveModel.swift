@@ -168,14 +168,12 @@ final class ArchiveModel {
     /// (same call as `mutate`'s, see `AppTestSupport`).
     var fileSweepTask: Task<Void, Never>?
 
-    /// Whether a sweep was asked for while one was already walking, so the poll
-    /// owes the caller a fresh one.
+    /// Whether a sweep was asked for while one was already walking, so it walks again
+    /// when that one ends (`reloadFileDamage`).
     ///
     /// Without this, a mutation whose `refresh()` coalesced away would leave the
     /// banner describing the archive as it was *before* that mutation until
-    /// something else asked. The poll is already running once a second and is the
-    /// natural place to drain it — no self-chaining task, which would also make
-    /// `fileSweepSettled()` await the wrong one of two.
+    /// something else asked.
     var fileSweepCoalesced = false
 
     /// What can be put back, by path — the answer 56's placeholder row needs
@@ -273,12 +271,29 @@ final class ArchiveModel {
     /// there is no suggestion record to go stale and a re-run always reflects the archive
     /// as it is now. Held here (rather than in a view) because the sidebar and the detail
     /// pane read the same list and must agree about it.
-    var reviewItems: [ReviewItem] = []
+    var reviewItems: [ReviewItem] = [] { didSet { updateReviewRows() } }
+
+    /// The matcher's last answer, which `reviewItems` is drawn from (`showNames`).
+    var nameAnswer: [MentionSuggestions] = []
+
+    /// The names lane's matching, in the background (slice 94).
+    @ObservationIgnored private(set) lazy var nameScan = CoalescedScan<[MentionSuggestions]>(
+        scan: { [weak self] in await self?.scanNames() },
+        apply: { [weak self] in self?.receiveNames($0, overtaken: $1) })
+
+    /// Whether the window's first names answer is still on its way, so the worklist can't
+    /// yet say there is nothing to review.
+    var isAwaitingNames: Bool { nameScan.isRunning && !nameScan.hasAnswered }
+
+    /// The worklist in the sidebar's order, the order Review's keys walk. Stored, and
+    /// redrawn as a lane is assigned (`updateReviewRows`): the sidebar's count and
+    /// `ReviewCommandHost` read it on every draw.
+    var reviewRows: [ReviewTarget] = []
 
     /// The Review section's second lane (slice 45i): persons with evidence still waiting to
-    /// be promoted into facts. Rebuilt by the same `refreshReviewWorklist()` sweep — the two
-    /// lanes share one list, so they must never be refreshed at different moments.
-    var factItems: [FactReviewItem] = []
+    /// be promoted into facts. Rebuilt by `refreshReviewWorklist()`, in the turn a write
+    /// lands.
+    var factItems: [FactReviewItem] = [] { didSet { updateReviewRows() } }
 
     /// Whether `refreshReviewWorklist()` has ever run in this window — the difference
     /// between "nothing to review" and "not looked yet", which are different empty states.
@@ -287,38 +302,32 @@ final class ArchiveModel {
     /// The Review section's **fourth lane**: relationships the archive's records state, or
     /// unambiguously imply, that `conclusions/` does not yet assert.
     ///
-    /// Rebuilt by the same `refreshReviewWorklist()` sweep as the names and facts lanes — a
-    /// linear read, unlike the duplicates scan — because a confirm anywhere in the app can
-    /// change it: resolving one more mention is exactly what makes an edge promotable.
-    var relationshipItems: [RelationshipReviewItem] = []
+    /// Rebuilt by `refreshReviewWorklist()` with the facts lane — a linear read, unlike the
+    /// duplicates scan — because a confirm anywhere in the app can change it: resolving one more mention is exactly what makes an edge promotable.
+    var relationshipItems: [RelationshipReviewItem] = [] { didSet { updateReviewRows() } }
 
     /// The Review section's **third** lane: pairs of concluded persons that may be one
     /// person (45j's `duplicateCandidates`), with the reasoning behind each.
     ///
     /// Held separately from `reviewItems`/`factItems` and refreshed separately, because it
     /// is the one lane whose sweep is not linear — see `refreshDuplicateCandidates()`.
-    var duplicateItems: [DuplicateReviewItem] = []
+    var duplicateItems: [DuplicateReviewItem] = [] { didSet { updateReviewRows() } }
+
+    /// The sweep's last answer, which `duplicateItems` is drawn from (`showDuplicates`).
+    var duplicateAnswer: [DuplicateCandidate] = []
+
+    /// The duplicates sweep, in the background.
+    @ObservationIgnored private(set) lazy var duplicateScan = CoalescedScan<[DuplicateCandidate]>(
+        scan: { [weak self] in await self?.scanDuplicates() },
+        apply: { [weak self] in self?.receiveDuplicates($0, overtaken: $1) })
 
     /// Whether a duplicate scan is running right now. Drives the lane's progress
     /// affordance — this sweep is the only one in the app a user can be made to wait for.
-    var isScanningDuplicates = false
+    var isScanningDuplicates: Bool { duplicateScan.isRunning }
 
-    /// Whether the scan has ever completed in this window: "no duplicates" and "not looked
-    /// yet" are different empty states, exactly as `hasLoadedReviewWorklist` distinguishes
-    /// them for the other two lanes.
-    var hasScannedDuplicates = false
-
-    /// The in-flight scan, `nil` between scans. A request while it runs is coalesced onto
-    /// it (`duplicateScanRequested`), so a slow sweep can never overwrite a fresher result.
-    var duplicateScanTask: Task<Void, Never>?
-
-    /// A scan was asked for while one ran, so it runs once more when that one ends
-    /// (`refreshDuplicateCandidates`).
-    var duplicateScanRequested = false
-
-    /// How many scans have started in this window: how the tests tell a coalesced
-    /// request from a fresh scan.
-    var duplicateScansStarted = 0
+    /// Whether the scan has ever answered in this window: "no duplicates" and "not looked
+    /// yet" are different empty states.
+    var hasScannedDuplicates: Bool { duplicateScan.hasAnswered }
 
     // MARK: Window state (the macOS-shaped part; its methods are in `+Window`)
     //
@@ -587,7 +596,9 @@ final class ArchiveModel {
     /// were possible only because this was reachable and has the more inviting
     /// name — so the fix is to make the wrong call unavailable rather than to
     /// remember not to make it.
-    private func refresh() {
+    ///
+    /// `rematchingNames`: see `bumpAndRefresh`.
+    private func refresh(rematchingNames: Bool) {
         guard let archive else { return }
         artifacts = archive.artifacts()
         // Drop any selected tags that no longer exist on any artifact (e.g. an
@@ -598,10 +609,13 @@ final class ArchiveModel {
         if isFiltering { applyFilters() }
         let personsBefore = persons
         reloadPersons()
+        // A row naming a person who has just gone offers a merge that can only fail.
+        showDuplicates()
         // A person renamed, re-dated or given facts scores differently against everyone,
         // and Review's count shows on every area (slice 84), so the duplicates lane
-        // re-scans when the people change. Off the main actor, and a newer scan cancels
-        // an older, so a run of edits costs one sweep's wait.
+        // re-scans when the people change. Off the main actor, one scan at a time
+        // (`CoalescedScan`), and it covers every write that adds, removes or merges a
+        // person, so those don't ask for their own.
         if persons != personsBefore { refreshDuplicateCandidatesIfShown() }
         // Cheap enough to ride every refresh, which is what makes damage arriving
         // from another writer (51's poll goes through here) visible without the
@@ -614,9 +628,9 @@ final class ArchiveModel {
         // so it rides every refresh; the listings only while the Trash shows.
         reloadTrash()
         // After the people list, which the worklist's candidate names read. Every window
-        // loads the worklist at open since slice 84, for Review's count in the sidebar, so
-        // every mutation pays this sweep (see `refreshReviewWorklist`).
-        if hasLoadedReviewWorklist { refreshReviewWorklist() }
+        // loads the worklist at open since slice 84, for Review's count in the sidebar.
+        // The matching is in the background (slice 94).
+        if hasLoadedReviewWorklist { refreshReviewWorklist(rematchingNames: rematchingNames) }
     }
 
     /// Marks a mutation as committed (bumping `mutationVersion` so the detail pane
@@ -628,9 +642,13 @@ final class ArchiveModel {
     /// change. That is enforcement rather than convention — the previous wording
     /// already called this the single chokepoint, and two call sites bypassed it
     /// anyway.
-    func bumpAndRefresh() {
+    ///
+    /// `rematchingNames` is `false` only for a write that can do no more than take
+    /// candidates off Review's names lane, as a verdict does: filtering the last answer is
+    /// then exact, and a rescan would hold off Review's keys for nothing.
+    func bumpAndRefresh(rematchingNames: Bool = true) {
         mutationVersion += 1
-        refresh()
+        refresh(rematchingNames: rematchingNames)
     }
 
     /// Marks a mutation as committed **without** re-reading the archive — for a write that
@@ -673,7 +691,8 @@ final class ArchiveModel {
     private var mutationsInFlight = 0
 
     /// How many of the in-flight mutations are a Review decision run by its command
-    /// (slice 83). Review's two verbs wait for these, and for nothing else: an import or a
+    /// (slice 83), or an undo step. Review's two verbs wait for these, and for no other
+    /// write: an import or a
     /// wait on another process's lock is no reason to refuse a verdict.
     private(set) var reviewDecisionsInFlight = 0
 
@@ -906,11 +925,19 @@ final class ArchiveModel {
     ///
     /// The pairing with `setActionName` used to be repeated at all 23 sites, and
     /// is now impossible to forget.
+    ///
+    /// The step's write holds off Review's verdicts, as a decision's does (94's
+    /// `/code-review`): until it lands, the row it changes shows what it is undoing, and
+    /// ⌘↩ straight after ⌘Z would decide that.
     func registerUndoStep(
         actionName: String, _ body: @escaping @MainActor (ArchiveModel) -> Void
     ) {
         guard let undoManager else { return }
-        undoManager.registerUndo(withTarget: self) { model in body(model) }
+        undoManager.registerUndo(withTarget: self) { model in
+            model.marksNextMutationAsReviewDecision = true
+            body(model)
+            model.marksNextMutationAsReviewDecision = false
+        }
         undoManager.setActionName(actionName)
     }
 }

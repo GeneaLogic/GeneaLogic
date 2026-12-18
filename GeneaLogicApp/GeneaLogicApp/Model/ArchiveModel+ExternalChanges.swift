@@ -191,13 +191,10 @@ extension ArchiveModel {
     /// left an externally-edited *selected* record stale indefinitely, and an
     /// externally asserted relationship never redrew the tree at all.
     ///
-    /// The duplicates lane needs its own invalidation for the same reason a local
-    /// merge or delete does: an external `genea person remove` makes a person
-    /// cease to exist, and a row still naming them **offers an operation that
-    /// cannot succeed** (`personNotFound`) rather than merely showing stale text.
-    /// Local paths can `dropDuplicateRows(naming:)` because they know who went;
-    /// here we don't, so it re-scans — which that method's own doc argues is the
-    /// more correct answer anyway. It self-limits to lanes actually on screen.
+    /// It asks for the duplicates re-scan itself, where a local write leaves that to
+    /// `refresh()`: that checks the people list, and another writer can have changed a
+    /// second name or a relationship, which the scores read and the list doesn't show.
+    /// One scan either way, since both requests are in this turn (`CoalescedScan`).
     private func applyExternalChange() {
         bumpAndRefresh()
         refreshDuplicateCandidatesIfShown()

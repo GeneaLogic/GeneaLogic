@@ -993,6 +993,8 @@ try archive.rebaseline()                                        // "the disk is 
 let suggestions = archive.suggestLinks(for: p.uid)              // -> [SuggestedLink], ranked
 let inbound     = archive.suggestLinks(forArtifact: a.uid)      // -> [MentionSuggestions]
 let worklist    = archive.suggestLinks()                        // -> [MentionSuggestions], whole archive
+let input       = archive.linkSuggestionInput()                 // the same, in two steps: a read under the lock…
+let offMain     = Archive.suggestLinks(in: input)               // …then pure scoring, for a caller off the main thread
 let why         = archive.matchScore(of: mentionRef, against: p.uid)  // explain one pair
 let dupes       = archive.duplicateCandidates()                 // -> [DuplicateCandidate], ranked
 //   ^ The OTHER question (§4.1's entity duplication, slice 45j): are two *conclusions*

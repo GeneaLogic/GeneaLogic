@@ -77,6 +77,8 @@ struct ReviewTarget: Hashable {
     /// The top candidate's name, on a name row: its context menu names who Confirm and
     /// Reject would decide, which the row itself doesn't show (slice 83b).
     var topCandidate: String? = nil
+    /// Who that is: the person Confirm and Reject decide, whoever is on top by then.
+    var topPerson: PersonID? = nil
     /// The top suggestion can only be applied, on a facts row, so accepting it opens its
     /// editor.
     var topOpensEditor = false
@@ -168,7 +170,8 @@ struct ReviewItem: Identifiable {
     var target: ReviewTarget {
         ReviewTarget(
             id: id, lane: .name(hasCandidates: !candidates.isEmpty),
-            topCandidate: candidates.first?.displayName)
+            topCandidate: candidates.first?.displayName,
+            topPerson: candidates.first?.suggestion.personID)
     }
 
     var recordedName: String { recordedMention.nameAsRecorded }

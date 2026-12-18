@@ -118,7 +118,10 @@ extension ArchiveModel {
                 registerLinkRestore(displaced, actionName: actionName)
             }
             registerLinkRedelete(of: decision.link.uid, actionName: actionName)
-            bumpAndRefresh()
+            // Links feed no score, so a verdict only takes candidates away, and Review's
+            // keys go straight on to the next row. A rejection that displaced a
+            // confirmation is the exception: the mention is unresolved again.
+            bumpAndRefresh(rematchingNames: !confirming && !decision.superseded.isEmpty)
             reportDisplacement(decision)
         } failure: { [self] _ in
             // Refresh on failure too, exactly as `resolveMention` and
@@ -265,12 +268,6 @@ extension ArchiveModel {
             if let link { registerLinkRedelete(of: link.uid, actionName: actionName) }
             if let failure = partial.failure { actionError = describe(failure) }
             bumpAndRefresh()
-            // *Somebody new* is the most likely way to mint a duplicate — the user did not
-            // recognize a person the archive already holds — so the lane re-scans here.
-            refreshDuplicateCandidatesIfShown()
-        } failure: { [self] _ in
-            refreshDuplicateCandidatesIfShown()
-            return false
         }
     }
 
