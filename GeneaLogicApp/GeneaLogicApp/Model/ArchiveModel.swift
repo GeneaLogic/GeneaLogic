@@ -285,6 +285,12 @@ final class ArchiveModel {
     /// yet say there is nothing to review.
     var isAwaitingNames: Bool { nameScan.isRunning && !nameScan.hasAnswered }
 
+    /// Whether either background lane has yet to give its first answer, so Review's count
+    /// isn't known yet.
+    var isCountingReview: Bool {
+        isAwaitingNames || (duplicateScan.isRunning && !duplicateScan.hasAnswered)
+    }
+
     /// The worklist in the sidebar's order, the order Review's keys walk. Stored, and
     /// redrawn as a lane is assigned (`updateReviewRows`): the sidebar's count and
     /// `ReviewCommandHost` read it on every draw.

@@ -281,7 +281,8 @@ struct ArchiveSidebar: View {
     private var reviewCount: String {
         SidebarCount.review(
             model.reviewRows.count,
-            isScanning: model.isScanningDuplicates || model.isAwaitingNames)
+            isScanning: model.isScanningDuplicates || model.isAwaitingNames,
+            isCounting: model.isCountingReview)
     }
 
     @ViewBuilder
@@ -602,6 +603,10 @@ private struct SidebarSectionHeader<Controls: View>: View {
 
     @State private var isHovering = false
 
+    private var spokenCount: String {
+        count == SidebarCount.countingText ? SidebarCount.countingSpoken : count
+    }
+
     var body: some View {
         HStack(spacing: 6) {
             Button(action: toggle) {
@@ -637,7 +642,7 @@ private struct SidebarSectionHeader<Controls: View>: View {
         // other verbs are named actions, and Filter and Sort are in the View menu.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(isExpanded ? count : "\(count), collapsed")
+        .accessibilityValue(isExpanded ? spokenCount : "\(spokenCount), collapsed")
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint(isExpanded ? "Collapses the section" : "Expands the section")
         .accessibilityAction { toggle() }

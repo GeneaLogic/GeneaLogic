@@ -169,6 +169,27 @@ import Testing
         #expect(SidebarCount.review(12, isScanning: false) == "12")
         #expect(SidebarCount.review(0, isScanning: true) == "0…")
     }
+
+    /// Before the first answers a number would be a guess: a lane still to come can be most
+    /// of it (slice 94's hand-test).
+    @Test func reviewsCountIsOnlyAnEllipsisUntilItsFirstAnswers() async throws {
+        #expect(SidebarCount.review(280, isScanning: true, isCounting: true) == "…")
+
+        let (model, root) = try AppTestSupport.makeModel()
+        defer { AppTestSupport.remove(root) }
+        #expect(!model.isCountingReview)
+        model.refreshReviewWorklist()
+        model.refreshDuplicateCandidates()
+        #expect(model.isCountingReview)
+        await model.reviewWorklistRefreshed()
+        await model.duplicateScanSettled()
+        #expect(!model.isCountingReview)
+
+        // A later scan has a count to show beside its ellipsis.
+        model.refreshDuplicateCandidates()
+        #expect(model.isScanningDuplicates)
+        #expect(!model.isCountingReview)
+    }
 }
 
 /// Review's rows against a real archive: a name waiting, and a linked source's fact.
