@@ -677,8 +677,8 @@ private struct OpenArchiveView: View {
 /// this is up — the whole point of moving mutations off the main actor is that
 /// the wait costs responsiveness nothing. It exists so a multi-second pause
 /// reads as "someone else is writing" rather than as the app having lost the
-/// edit. If the wait outlasts `ArchiveLock.timeout`, the mutation fails with
-/// `archiveBusy` and the ordinary error alert takes over from here.
+/// edit. If the wait outlasts `ArchiveLock.timeout` (or an import's longer
+/// `ArchiveModel.batchWait`), the mutation fails with `archiveBusy` and the ordinary error alert takes over from here.
 /// The window-level notice that this archive has damage it already knows about
 /// (slice 56) — shown without anyone running Verify Integrity, because everything
 /// in it was already recorded in `.index/` and costs nothing to read.

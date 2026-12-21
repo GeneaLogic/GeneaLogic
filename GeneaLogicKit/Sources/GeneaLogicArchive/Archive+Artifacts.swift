@@ -11,10 +11,15 @@ extension Archive {
     /// index cannot see (`takenArtifactSlugs`) — it is a friendly convenience,
     /// **never** the authoritative identity (ARCHITECTURE.md §4.1).
     ///
+    /// - Parameter limit: How long to wait for another process that is writing the
+    ///   archive before throwing `ArchiveError.archiveBusy`; 5 seconds if `nil`.
+    ///   Longer suits a batch, whose caller can't simply try again.
     /// - Returns: The created `Artifact`, including its minted `uid`.
     @discardableResult
-    public func addArtifact(_ draft: ArtifactDraft) throws -> Artifact {
-        try withState { manifest, index in
+    public func addArtifact(
+        _ draft: ArtifactDraft, waitingUpTo limit: TimeInterval? = nil
+    ) throws -> Artifact {
+        try withState(waitingUpTo: limit) { manifest, index in
             let id = IdentifierMinter.artifact()
             let provenance = draft.provenance ?? Provenance.assertedNow()
 

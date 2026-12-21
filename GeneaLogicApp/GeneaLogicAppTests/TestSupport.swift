@@ -90,7 +90,8 @@ enum AppTestSupport {
         let released = DispatchSemaphore(value: 0)
         let tookIt = Mutex(false)
 
-        DispatchQueue.global().async {
+        // Its own thread: the global queue can be slow to start a block under load.
+        Thread.detachNewThread {
             if let lock = try? ArchiveLock(at: lockURL, archiveRoot: root) {
                 try? lock.withLock {
                     tookIt.withLock { $0 = true }

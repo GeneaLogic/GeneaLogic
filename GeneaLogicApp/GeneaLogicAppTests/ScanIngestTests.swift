@@ -80,8 +80,7 @@ import Testing
         let scans = try makeScansFolder()
         defer { cleanUp(root, scans) }
 
-        let archive = try #require(model.archive)
-        archive.lockTimeout = 0.2
+        model.batchWait = 0.2
         let scan = try makeScan(Self.firstPage, in: scans)
 
         try await AppTestSupport.withCompetitor(holdingTheLockAt: root) {
@@ -129,7 +128,8 @@ import Testing
         #expect(model.keptScans == [scan])
         #expect(
             model.errorMessage
-                == "Something else went wrong.\n\nThe scan was kept. Show it in Finder to add it again.")
+                == "Something else went wrong.\n\nThe scan was kept. Show it in Finder to add it again."
+        )
     }
 
     /// With no archive, `mutate` returns before its work closure — so the scan

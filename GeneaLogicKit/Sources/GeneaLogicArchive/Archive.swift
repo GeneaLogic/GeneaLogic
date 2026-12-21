@@ -276,7 +276,8 @@ public final class Archive: @unchecked Sendable {
     private var indexWasCurrentAtStart = false
 
     /// How long a mutation waits for a competing process before throwing
-    /// `ArchiveError.archiveBusy`. A test seam — production leaves the default.
+    /// `ArchiveError.archiveBusy`, unless its caller says (`waitingUpTo:`). A test
+    /// seam — production leaves the default.
     ///
     /// Guarded by `writerLock` — **not** `lock`, which no longer excludes a
     /// writer (52's re-ordering). `writerLock` is the one a mutation holds across
@@ -1468,10 +1469,15 @@ public final class Archive: @unchecked Sendable {
     /// write-back. `manifest` remains `inout`: it's still a value type, and
     /// `commitManifest` writes back through this same binding (see its doc
     /// comment for why that matters).
-    func withState<T>(_ body: (inout Manifest, ArchiveIndex) throws -> T) throws -> T {
+    ///
+    /// `limit` is how long to wait for other processes, `lockTimeout` if `nil`.
+    func withState<T>(
+        waitingUpTo limit: TimeInterval? = nil,
+        _ body: (inout Manifest, ArchiveIndex) throws -> T
+    ) throws -> T {
         writerLock.lock()
         defer { writerLock.unlock() }
-        return try fileLock.withLock {
+        return try fileLock.withLock(waitingUpTo: limit) {
             lock.lock()
             defer { lock.unlock() }
             reloadManifest()

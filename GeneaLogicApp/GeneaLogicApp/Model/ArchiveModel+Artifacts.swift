@@ -690,9 +690,10 @@ extension ArchiveModel {
     /// archive: each becomes a new artifact with the source file attached as its
     /// preservation master.
     ///
-    /// Errors for individual files are collected into `actionError` (the most
-    /// recent one wins) without stopping the rest of the batch. Refreshes the
-    /// artifact list once at the end.
+    /// A file that fails doesn't stop the rest of the batch, unless another process
+    /// is holding the archive (`eachFile`); `actionError` gets the most recent
+    /// error and how many files it left out. Refreshes the artifact list once at
+    /// the end.
     ///
     /// **Undoable as one step.** Each created artifact registers a "delete me" undo
     /// (`registerArtifactRedelete`); because the whole batch runs in a single
@@ -707,25 +708,20 @@ extension ArchiveModel {
     /// moves into the work closure with them and is reported at the end.
     func ingest(_ urls: [URL]) {
         let extractor = MetadataExtractors.makeDefault()
+        let wait = batchWait
         mutate(unopened: "Open an archive before adding media.") { archive in
-            Self.ingestEach(urls, into: archive, extractor: extractor)
+            Self.ingestEach(urls, into: archive, extractor: extractor, waitingUpTo: wait)
         } commit: { [self] outcomes in
             commitIngest(outcomes)
         }
     }
 
-    /// `ingest`'s work: one outcome per URL, **in `urls` order** — the scan path
-    /// pairs them back up by position (`consumeScans`).
+    /// `ingest`'s work, one outcome per URL (see `eachFile`).
     private nonisolated static func ingestEach(
-        _ urls: [URL], into archive: Archive, extractor: (any MetadataExtractor)?
+        _ urls: [URL], into archive: Archive, extractor: (any MetadataExtractor)?,
+        waitingUpTo wait: TimeInterval
     ) -> [IngestOutcome] {
-        var outcomes: [IngestOutcome] = []
-        for url in urls {
-            // fileImporter/drag URLs may be security-scoped; the archive needs to
-            // read the source file to copy it in.
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-
+        eachFile(urls) { url in
             // Set once the artifact exists, so a file that then fails to attach
             // still reports the artifact it left behind (slice 67's
             // `/code-review`): without it, commit never registered the add's
@@ -740,18 +736,16 @@ extension ArchiveModel {
                     // is somebody's conclusion. Absent means unstated; the sidebar
                     // surfaces the count so the debt is visible rather than silently
                     // wrong.
-                    ArtifactDraft(title: title, mediaType: .image))
+                    ArtifactDraft(title: title, mediaType: .image), waitingUpTo: wait)
                 added = artifact.uid
                 let attached = try archive.attachFile(
                     copyingFrom: url, to: artifact.uid, role: Self.defaultFileRole,
-                    extractor: extractor)
-                outcomes.append(
-                    .init(artifact: artifact.uid, embedded: attached.embeddedMetadata))
+                    extractor: extractor, waitingUpTo: wait)
+                return IngestOutcome(artifact: artifact.uid, embedded: attached.embeddedMetadata)
             } catch {
-                outcomes.append(.init(artifact: added, failure: error))
+                return IngestOutcome(artifact: added, failure: error)
             }
         }
-        return outcomes
     }
 
     /// `ingest`'s commit. An artifact whose file failed to attach is registered
@@ -759,8 +753,8 @@ extension ArchiveModel {
     /// failure is reported beside it.
     private func commitIngest(_ outcomes: [IngestOutcome]) {
         var created: ArtifactID?
+        reportFailures(of: outcomes)
         for outcome in outcomes {
-            if let failure = outcome.failure { actionError = describe(failure) }
             guard let id = outcome.artifact else { continue }
             if let embedded = outcome.embedded, !embedded.isEmpty {
                 capturedMetadata[id] = embedded
@@ -781,10 +775,55 @@ extension ArchiveModel {
         }
     }
 
-    /// What the scan path needs from either outcome type: whether the file landed.
-    /// `nonisolated` like the outcomes themselves — it is read inside the write.
+    /// What the shared batch code needs from either outcome type: whether the file
+    /// landed. `nonisolated` like the outcomes themselves — it is read inside the
+    /// write.
     private nonisolated protocol FileOutcome: Sendable {
         var failure: Error? { get }
+        init(failure: Error)
+    }
+
+    /// Runs `add` for each URL: one outcome per URL, **in `urls` order** — the
+    /// scan path pairs them back up by position (`consumeScans`).
+    ///
+    /// **`archiveBusy` ends the batch** (slice 96): the files after it get the same
+    /// failure untried. Another process has held the archive for the whole of
+    /// `batchWait`, and waiting that long again for every file left could take
+    /// hours. Any other failure is that file's own.
+    private nonisolated static func eachFile<Outcome: FileOutcome>(
+        _ urls: [URL], add: (URL) -> Outcome
+    ) -> [Outcome] {
+        var outcomes: [Outcome] = []
+        var busy: Error?
+        for url in urls {
+            if let busy {
+                outcomes.append(Outcome(failure: busy))
+                continue
+            }
+            // fileImporter/drag URLs may be security-scoped; the archive needs to
+            // read the source file to copy it in.
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+            let outcome = add(url)
+            if case ArchiveError.archiveBusy? = outcome.failure { busy = outcome.failure }
+            outcomes.append(outcome)
+        }
+        return outcomes
+    }
+
+    /// Puts a batch's failures in the error alert: the most recent one, after how
+    /// many files it speaks for when there was more than one to add.
+    private func reportFailures(of outcomes: [some FileOutcome]) {
+        let failures = outcomes.compactMap(\.failure)
+        guard let last = failures.last else { return }
+        guard outcomes.count > 1 else {
+            actionError = describe(last)
+            return
+        }
+        let verb = failures.count == 1 ? "wasn't" : "weren't"
+        actionError =
+            "\(failures.count) of \(outcomes.count) files \(verb) added.\n\n\(describe(last))"
     }
 
     /// One file's result from a batch ingest, carried back to the main actor so
@@ -801,6 +840,7 @@ extension ArchiveModel {
             self.artifact = artifact
             self.embedded = embedded
         }
+        init(failure: Error) { self.failure = failure }
         /// `artifact` is the one created before the failure, if any.
         init(artifact: ArtifactID?, failure: Error) {
             self.artifact = artifact
@@ -820,40 +860,35 @@ extension ArchiveModel {
     /// `ingest`.
     private func attach(_ urls: [URL], to id: ArtifactID) {
         let extractor = MetadataExtractors.makeDefault()
+        let wait = batchWait
         mutate(unopened: "Open an archive before attaching files.") { archive in
-            Self.attachEach(urls, to: id, in: archive, extractor: extractor)
+            Self.attachEach(urls, to: id, in: archive, extractor: extractor, waitingUpTo: wait)
         } commit: { [self] outcomes in
             commitAttach(outcomes, to: id)
         }
     }
 
-    /// `attach`'s work: one outcome per URL, in `urls` order (see `ingestEach`).
+    /// `attach`'s work, one outcome per URL (see `eachFile`).
     private nonisolated static func attachEach(
         _ urls: [URL], to id: ArtifactID, in archive: Archive,
-        extractor: (any MetadataExtractor)?
+        extractor: (any MetadataExtractor)?, waitingUpTo wait: TimeInterval
     ) -> [AttachOutcome] {
-        var outcomes: [AttachOutcome] = []
-        for url in urls {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-
+        eachFile(urls) { url in
             do {
                 let attached = try archive.attachFile(
                     copyingFrom: url, to: id, role: Self.defaultFileRole,
-                    extractor: extractor)
-                outcomes.append(
-                    .init(entry: attached.entry, embedded: attached.embeddedMetadata))
+                    extractor: extractor, waitingUpTo: wait)
+                return AttachOutcome(entry: attached.entry, embedded: attached.embeddedMetadata)
             } catch {
-                outcomes.append(.init(failure: error))
+                return AttachOutcome(failure: error)
             }
         }
-        return outcomes
     }
 
     /// `attach`'s commit.
     private func commitAttach(_ outcomes: [AttachOutcome], to id: ArtifactID) {
+        reportFailures(of: outcomes)
         for outcome in outcomes {
-            if let failure = outcome.failure { actionError = describe(failure) }
             guard let entry = outcome.entry else { continue }
             if let embedded = outcome.embedded, !embedded.isEmpty {
                 capturedMetadata[id] = embedded
@@ -906,20 +941,22 @@ extension ArchiveModel {
     /// already gone: an empty artifact, and a capture that existed nowhere else.
     /// A scan the engine refuses is **kept** and the error offers it in Finder
     /// (fork b, settled the other way on `/code-review`): a refusal can be
-    /// transient — `archiveBusy` after another process holds the lock for five
-    /// seconds — and a document scan may be many pages.
+    /// transient — `archiveBusy` after another process holds the lock for
+    /// `batchWait` — and a document scan may be many pages.
     func ingestScanned(_ urls: [URL], mode: ImportMode) {
         let extractor = MetadataExtractors.makeDefault()
+        let wait = batchWait
         switch mode {
         case .addMedia:
             consumeScans(urls, unopened: "Open an archive before adding media.") { archive in
-                Self.ingestEach(urls, into: archive, extractor: extractor)
+                Self.ingestEach(urls, into: archive, extractor: extractor, waitingUpTo: wait)
             } commit: { [self] outcomes in
                 commitIngest(outcomes)
             }
         case .attach(let id):
             consumeScans(urls, unopened: "Open an archive before attaching files.") { archive in
-                Self.attachEach(urls, to: id, in: archive, extractor: extractor)
+                Self.attachEach(
+                    urls, to: id, in: archive, extractor: extractor, waitingUpTo: wait)
             } commit: { [self] outcomes in
                 commitAttach(outcomes, to: id)
             }
