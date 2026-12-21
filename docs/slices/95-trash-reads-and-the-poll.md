@@ -58,7 +58,9 @@ Unchanged: no command, shortcut, label or restored state moves.
     landing straight after it is listed.
 - No accessibility audit: no control changes.
 - **Hand-test (the user's),** on a throwaway archive: attach a very large file and scroll
-  the sidebar meanwhile, with no hitch. Import a few hundred files and run `genea` to add a
-  person meanwhile: they appear before the import ends. With the Trash open, run `genea trash empty` in
+  the sidebar meanwhile, with no hitch. (Another process's change during a
+  long import is left to the app test: the import takes the archive's lock again so quickly
+  after each file that `genea` mostly times out waiting, an older fault, `flock`'s
+  unfairness, noted in 52.) With the Trash open, run `genea trash empty` in
   Terminal: the rows and the count go within a second or two. Open and leave the Trash a
   few times; it never shows an old list first.
