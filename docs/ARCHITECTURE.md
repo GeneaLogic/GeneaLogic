@@ -99,6 +99,7 @@ MyFamily.genea/                         (a directory; macOS shows it as one docu
     <machine-key>/                      one per machine sharing this archive (§48) — never synced onto each other
       index.sqlite                      DERIVED cache — rebuildable, never authoritative
       lock                              flock(2) target — one writer at a time, machine-wide (§10.5)
+      next                              flock(2) target — which waiting writer goes next (§10.5)
       dirty                             present only while a mutation is in flight (§10.4)
   .trash/
     <uid>/                              a deleted item (ART-… artifact or FIL-… detached file), recoverable until emptied
@@ -1341,6 +1342,16 @@ The model deliberately leaves doors open so these don't require retrofits:
    closing the lost-update on `name` (`files` already self-corrected via
    `recomputeManifestFiles`), **and** on the read path `verifyIntegrity()` uses,
    whose staleness was otherwise unbounded rather than bounded by one mutation.
+
+   **Writers take turns (slice 96).** `flock` has no fairness, so a process that
+   freed the lock and wanted it straight back, as an import does for every file,
+   shut out one that was waiting. A writer now takes a second lock,
+   `.index/<machine-key>/next`, before it waits for `lock`, and frees it once it has
+   `lock`; one coming back queues behind it. `next` only orders writers: `lock` is
+   still the only permission to write. A waiter that stops taking its turn (suspended,
+   so the kernel doesn't free its `next`) is passed over once `lock` has been free for
+   about 250 ms. A call can ask to wait longer than 5s (`waitingUpTo:`), as the app's
+   imports do.
 
    **Readers deliberately take no lock**, so the pre-existing read coherence
    still carries them: the index is a **read-through** connection (each lookup is

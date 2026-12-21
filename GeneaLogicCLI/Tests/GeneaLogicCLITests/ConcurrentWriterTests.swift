@@ -3,6 +3,12 @@ import GeneaLogicArchive
 import GeneaLogicModel
 import Testing
 
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
+
 /// Slice 47 — the multi-process half, and the reason it lives in the *CLI*
 /// package: the honest test of cross-process write safety cannot run in-process.
 /// `ArchiveLock` is an `flock(2)` on `.index/lock`, so proving it works means
@@ -154,6 +160,85 @@ import Testing
         let archive = try Archive.open(at: root)
         #expect(try archive.verifyIntegrity().isClean)
         #expect(archive.artifacts().isEmpty)
+    }
+
+    // MARK: - Taking turns (slice 96)
+
+    /// The reported fault: while the app imported files, `genea` timed out until
+    /// the last one landed. Here this process is the import — an artifact, then its
+    /// file, straight on to the next — and every `genea` run meanwhile gets in.
+    @Test func geneaGetsInDuringATightWriteLoop() throws {
+        let root = try makeArchive()
+        let source = root.deletingLastPathComponent().appendingPathComponent("page.bin")
+        try Data(count: 5_000_000).write(to: source)
+        let importing = try Archive.open(at: root)
+        let mayStop = DispatchSemaphore(value: 0)
+        let stopped = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            while mayStop.wait(timeout: .now()) == .timedOut {
+                guard
+                    let artifact = try? importing.addArtifact(
+                        ArtifactDraft(title: "Page", mediaType: .image))
+                else { continue }
+                _ = try? importing.attachFile(
+                    copyingFrom: source, to: artifact.uid, role: .accessCopy)
+            }
+            stopped.signal()
+        }
+        defer {
+            mayStop.signal()
+            stopped.wait()
+        }
+
+        for index in 0..<5 {
+            let result = try #require(
+                try runConcurrently([["person", "add", root.path, "--given", "Person\(index)"]])
+                    .first)
+            #expect(result.status == 0, "genea failed (\(result.status)): \(result.stderr)")
+        }
+        #expect(try Archive.open(at: root).persons().count == 5)
+    }
+
+    /// `next` goes with the process: killed while it waits, it blocks nobody.
+    /// Stopped (⌃Z), it still holds `next`, and is passed over.
+    @Test(arguments: [SIGKILL, SIGSTOP])
+    func aWaitingGeneaThatGoesAwayBlocksNobody(signal: Int32) throws {
+        let root = try makeArchive()
+        let index = root.appendingPathComponent(".index/\(MachineKey.current)")
+        let lock = open(index.appendingPathComponent("lock").path, O_RDWR)
+        let next = open(index.appendingPathComponent("next").path, O_RDWR)
+        try #require(lock >= 0 && next >= 0)
+        defer {
+            close(lock)
+            close(next)
+        }
+        try #require(flock(lock, LOCK_EX | LOCK_NB) == 0)
+
+        let waiter = Process()
+        waiter.executableURL = try Self.geneaBinary()
+        waiter.arguments = ["add", root.path, "--title", "Never lands"]
+        waiter.standardOutput = Pipe()
+        waiter.standardError = Pipe()
+        try waiter.run()
+        defer {
+            kill(waiter.processIdentifier, SIGKILL)
+            waiter.waitUntilExit()
+        }
+        // Until it is next in line, `next` is ours for the taking.
+        let deadline = Date().addingTimeInterval(5)
+        while flock(next, LOCK_EX | LOCK_NB) == 0 {
+            _ = flock(next, LOCK_UN)
+            try #require(Date() < deadline, "genea never got in line")
+            usleep(1_000)
+        }
+        kill(waiter.processIdentifier, signal)
+        if signal == SIGKILL { waiter.waitUntilExit() }
+        _ = flock(lock, LOCK_UN)
+
+        let result = try #require(
+            try runConcurrently([["add", root.path, "--title", "Lands"]]).first)
+        #expect(result.status == 0, "genea failed (\(result.status)): \(result.stderr)")
+        #expect(try Archive.open(at: root).artifacts().map(\.title) == ["Lands"])
     }
 
     // MARK: - Running the real binary

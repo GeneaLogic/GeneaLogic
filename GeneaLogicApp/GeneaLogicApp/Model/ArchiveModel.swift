@@ -83,6 +83,13 @@ final class ArchiveModel {
     /// read-only as a suggestion in `ArtifactDetailView`.
     var capturedMetadata: [ArtifactID: EmbeddedMetadata] = [:]
 
+    /// How long each file of an import or attach waits for another process that is
+    /// writing the archive (slice 96). Longer than the engine's 5 seconds, which
+    /// every other write keeps: a file that gives up in a batch of hundreds is
+    /// hard to find and add again, and the wait costs little, being in the
+    /// background with the window saying why. Settable for tests only.
+    var batchWait: TimeInterval = 60
+
     /// Scans a refused write kept, offered by the error alert's *Show in
     /// Finder*. Cleared only when the user dismisses the alert.
     ///

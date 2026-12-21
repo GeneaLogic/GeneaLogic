@@ -4727,6 +4727,21 @@ been two slices.
   lists the Trash on the way in, and it sets `activeTab` itself (`trashAppeared`): the
   window's mirror follows later, and a write landing between updated the badge alone.
 
+- **96 — Writers take turns** (engine + app; no format change; #135). An import freed the
+  archive lock and took it straight back for every file, so `genea` timed out until the last
+  one landed. **The invariant:** a writer takes `.index/next` before it waits for `lock` and
+  frees it once it has `lock`; nobody holding `lock` waits for `next`, and `next` alone
+  permits nothing. **The issue missed one case:** the kernel frees a dead process's `next`,
+  not a suspended one's, so ⌃Z on a waiting `genea` would have shut everyone out. A waiter is
+  passed over once `lock` has been found free on 28 looks in a row (about 250 ms). **A plain
+  time limit on waiting for `next` is wrong:** prototyped, it starved waiters again whenever
+  writes were long. Looks and not a clock, so a stalled process doesn't skip on waking.
+  **Fairness has a cost for the import:** something slow can now get in halfway, so its
+  files wait 60 s (`waitingUpTo:`, `ArchiveModel.batchWait`), the first to run out ends the
+  batch, and the alert counts what was left out. **Test gotcha:** 52 deleted a flaky
+  starvation test; with turns the order can be forced, by letting the loop's writer come back
+  only once the other is seen holding `next`.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

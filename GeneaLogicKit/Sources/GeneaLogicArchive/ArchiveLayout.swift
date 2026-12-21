@@ -196,6 +196,13 @@ enum ArchiveLayout {
         indexDirectory(in: root).appendingPathComponent("lock")
     }
 
+    /// `.index/<machine-key>/next` — the second `flock(2)` target, which decides
+    /// which waiting writer goes next (slice 96; see `ArchiveLock`). Beside
+    /// `lock` for the same reasons.
+    static func nextWriterURL(in root: URL) -> URL {
+        indexDirectory(in: root).appendingPathComponent("next")
+    }
+
     /// `.index/<machine-key>/dirty` — the mutation-in-flight sentinel (see
     /// `IndexDirtyMarker`). Machine-local because the mutation it records was.
     static func indexDirtyMarkerURL(in root: URL) -> URL {

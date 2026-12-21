@@ -24,6 +24,20 @@ import Glibc
 /// in-process. `fcntl` locks are per-(process, inode) and are silently dropped
 /// by *any* `close()` of the same file, which is a footgun here.
 ///
+/// **Writers take turns, through a second lock (slice 96).** `flock` has no
+/// fairness: a writer that frees the lock and wants it straight back, as an
+/// import does for every file, beat a polling waiter nearly every time, and
+/// `genea` timed out for as long as the import ran. So a writer first takes
+/// `.index/next`, holds it while it waits for `lock`, and frees it once it has
+/// `lock`. A writer coming back queues behind whoever is waiting.
+///
+/// - **`next` grants nothing.** `lock` is still the only permission to write, so
+///   `next` can fail or be ignored (by an older build) and cost only fairness.
+/// - **It can't deadlock:** nobody holding `lock` ever waits for `next`.
+/// - **A suspended waiter loses its turn.** The kernel frees `next` when a process
+///   dies, but not when it is stopped (⌃Z), and that would shut every writer out
+///   of an archive nobody is writing. See `waitForTurn`.
+///
 /// **Readers do not take this lock (fork e).** SQLite already gives
 /// committed-read consistency across processes, and a shared lock on every
 /// lookup would make browsing contend with the agent's writes for no
@@ -48,10 +62,10 @@ import Glibc
 ///   moment gets `archiveBusy` and can simply retry. Serializing the rebuild is
 ///   the point; two processes rebuilding one index concurrently is the failure.
 final class ArchiveLock {
-    /// How long `withLock` waits for a competing process before giving up
-    /// (slice 47, fork d: block, then fail loudly — never block forever, which
-    /// would hang the app's main actor). Settable so tests don't have to wait
-    /// out the production value; production never changes it.
+    /// How long `withLock` waits for competing processes before giving up, when
+    /// its caller doesn't say (slice 47, fork d: block, then fail loudly — never
+    /// block forever). Settable so tests don't have to wait out the production
+    /// value; production never changes it.
     var timeout: TimeInterval = 5
 
     /// The lockfile itself. Kept open for the owning `Archive`'s whole lifetime:
@@ -74,8 +88,19 @@ final class ArchiveLock {
 
     private let descriptor: Int32
 
-    /// How many threads are currently *waiting* for this lock — retrying because
-    /// another process holds it.
+    /// `.index/next`, open for as long as `descriptor` is.
+    private let nextDescriptor: Int32
+
+    /// How many looks in a row must find the archive free, while someone else is
+    /// next in line, before a writer goes ahead of them: about 250 ms at
+    /// `Backoff`'s pace. A live waiter looks every 10 ms and would have taken it.
+    ///
+    /// Looks rather than elapsed time, so a stretch in which this whole process
+    /// wasn't scheduled counts once.
+    private static let freeLooksBeforeSkipping = 28
+
+    /// How many threads are currently *waiting* for this lock, or for their turn
+    /// at it — retrying because another process holds one of the two.
     ///
     /// Diagnostic only; the lock itself is `flock`'s. It exists so the app can
     /// tell a slow write apart from a *blocked* one: without it, an indicator can
@@ -95,16 +120,29 @@ final class ArchiveLock {
     init(at url: URL, archiveRoot: URL) throws {
         self.url = url
         self.archiveRoot = archiveRoot
+        let lock = try Self.openLockfile(at: url)
+        do {
+            nextDescriptor = try Self.openLockfile(
+                at: ArchiveLayout.nextWriterURL(in: archiveRoot))
+        } catch {
+            close(lock)
+            throw error
+        }
+        descriptor = lock
+    }
+
+    private static func openLockfile(at url: URL) throws -> Int32 {
         let fd = url.path.withCString { open($0, O_RDWR | O_CREAT, 0o644) }
         guard fd >= 0 else {
             throw ArchiveError.lockUnavailable(
                 url, underlying: String(cString: strerror(errno)))
         }
-        self.descriptor = fd
+        return fd
     }
 
     deinit {
         close(descriptor)
+        close(nextDescriptor)
     }
 
     /// Runs `body` holding the exclusive archive lock, releasing it on every path.
@@ -125,54 +163,95 @@ final class ArchiveLock {
     /// `Archive.create` is the one place that had to be written around this
     /// explicitly; see its comment.
     ///
+    /// - Parameter limit: How long to wait for competing processes, over both
+    ///   locks together; `timeout` if `nil`.
     /// - Throws: `ArchiveError.archiveBusy` if another process still holds the
-    ///   lock after `timeout` — carrying its pid where the lockfile records one,
+    ///   lock after that — carrying its pid where the lockfile records one,
     ///   so the app can say *"another process is writing this archive"* rather
     ///   than surfacing a generic failure.
-    func withLock<T>(_ body: () throws -> T) throws -> T {
-        try acquire()
+    func withLock<T>(waitingUpTo limit: TimeInterval? = nil, _ body: () throws -> T) throws -> T {
+        try acquire(waitingUpTo: limit ?? timeout)
         defer { release() }
         return try body()
     }
 
-    private func acquire() throws {
-        // Polling rather than a blocking `flock(LOCK_EX)`: a blocking call has no
-        // portable timeout (interrupting it needs a signal), and fork (d) requires
-        // giving up rather than hanging. Uncontended acquisition still costs one
-        // non-blocking syscall — the poll only happens when there is a competitor.
-        var delayMicroseconds: UInt32 = 2_000
-        let deadline = Date().addingTimeInterval(timeout)
+    /// Polling rather than a blocking `flock(LOCK_EX)`: a blocking call has no
+    /// portable timeout (interrupting it needs a signal), and fork (d) requires
+    /// giving up rather than hanging. Uncontended acquisition costs three
+    /// non-blocking syscalls — the poll only happens when there is a competitor.
+    private func acquire(waitingUpTo limit: TimeInterval) throws {
+        let deadline = Date().addingTimeInterval(limit)
         // Counted only once we have actually failed an attempt, and released on
         // every exit — acquired *or* thrown. An uncontended acquisition never
         // touches it, so `isContended` means what it says.
         var counted = false
         defer { if counted { waiting.withLock { $0 -= 1 } } }
+        func noteWaiting() {
+            guard !counted else { return }
+            waiting.withLock { $0 += 1 }
+            counted = true
+        }
 
-        while true {
-            if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
-                recordHolder()
-                return
+        if try waitForTurn(until: deadline, noteWaiting: noteWaiting) {
+            defer { _ = flock(nextDescriptor, LOCK_UN) }
+            var backoff = Backoff()
+            while try !tryLock(descriptor) {
+                noteWaiting()
+                try backoff.pause(until: deadline, orThrow: busy)
             }
-            let code = errno
-            guard code == EWOULDBLOCK || code == EINTR else {
-                throw ArchiveError.lockUnavailable(
-                    url, underlying: String(cString: strerror(code)))
+        }
+        recordHolder()
+    }
+
+    /// Waits to be next in line. Returns `true` holding `next`, with `lock` still
+    /// to wait for; or `false` holding `lock` itself, having gone ahead of a waiter
+    /// that isn't taking its turn.
+    ///
+    /// **"Isn't taking its turn" is read off `lock`, not off how long we waited.**
+    /// A plain limit on waiting for `next` was prototyped and brings the starvation
+    /// back: when writes are long, waiters pass the limit while the line is moving.
+    private func waitForTurn(until deadline: Date, noteWaiting: () -> Void) throws -> Bool {
+        var backoff = Backoff()
+        var freeLooks = 0
+        while try !tryLock(nextDescriptor) {
+            noteWaiting()
+            if try tryLock(descriptor) {
+                freeLooks += 1
+                if freeLooks >= Self.freeLooksBeforeSkipping { return false }
+                release()
+            } else {
+                freeLooks = 0
             }
-            if !counted {
-                waiting.withLock { $0 += 1 }
-                counted = true
-            }
-            guard Date() < deadline else {
-                throw ArchiveError.archiveBusy(archiveRoot, holderPID: holderPID())
-            }
-            // Backoff capped low on purpose: `flock` grants have no fairness
-            // guarantee, so a waiter that backs off to tens of milliseconds can
-            // be repeatedly beaten by short-lived processes that call `flock`
-            // fresh — an agent looping `genea` against an archive the app has
-            // open is exactly that shape. 10ms keeps the retry rate high enough
-            // to compete while costing nothing measurable in syscalls.
-            usleep(delayMicroseconds)
-            delayMicroseconds = min(delayMicroseconds * 2, 10_000)
+            try backoff.pause(until: deadline, orThrow: busy)
+        }
+        return true
+    }
+
+    /// One non-blocking attempt; `false` means someone else has it.
+    private func tryLock(_ descriptor: Int32) throws -> Bool {
+        if flock(descriptor, LOCK_EX | LOCK_NB) == 0 { return true }
+        let code = errno
+        guard code == EWOULDBLOCK || code == EINTR else {
+            throw ArchiveError.lockUnavailable(
+                url, underlying: String(cString: strerror(code)))
+        }
+        return false
+    }
+
+    private func busy() -> ArchiveError {
+        .archiveBusy(archiveRoot, holderPID: holderPID())
+    }
+
+    /// The pause between looks. Capped low so whoever is next takes a freed
+    /// lock promptly: until they do, nobody is writing. 10ms costs nothing
+    /// measurable in syscalls.
+    private struct Backoff {
+        private var microseconds: UInt32 = 2_000
+
+        mutating func pause(until deadline: Date, orThrow error: () -> ArchiveError) throws {
+            guard Date() < deadline else { throw error() }
+            usleep(microseconds)
+            microseconds = min(microseconds * 2, 10_000)
         }
     }
 

@@ -30,6 +30,7 @@ extension Archive {
     ///     what the archive now holds) and its output is surfaced via
     ///     `AttachedFile.embeddedMetadata` — never written to any genealogical
     ///     field. See `EmbeddedMetadata.swift` for why nothing is persisted.
+    ///   - limit: As `addArtifact`'s.
     /// - Returns: The created `FileEntry` plus extractor output / dedup info.
     /// - Throws: `ArchiveError.artifactNotFound`, `.sourceFileNotReadable`, or
     ///   filesystem/checksum errors.
@@ -38,7 +39,8 @@ extension Archive {
         copyingFrom sourceURL: URL,
         to id: ArtifactID,
         role: FileRole,
-        extractor: (any MetadataExtractor)? = nil
+        extractor: (any MetadataExtractor)? = nil,
+        waitingUpTo limit: TimeInterval? = nil
     ) throws -> AttachedFile {
         let fm = FileManager.default
         var isDirectory: ObjCBool = false
@@ -48,7 +50,7 @@ extension Archive {
             throw ArchiveError.sourceFileNotReadable(sourceURL)
         }
 
-        return try withState { _, index in
+        return try withState(waitingUpTo: limit) { _, index in
             guard var artifact = try index.artifact(id), let slug = try index.slug(for: id) else {
                 throw ArchiveError.artifactNotFound(id)
             }
