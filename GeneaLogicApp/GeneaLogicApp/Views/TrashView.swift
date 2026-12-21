@@ -30,7 +30,7 @@ struct TrashView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .top, spacing: 0) { header }
             // Before the first frame, so the area never opens on the last listing.
-            .onAppear { model.reloadTrash(listing: true) }
+            .onAppear { model.trashAppeared() }
             .confirmationDialog(
                 pendingArtifactDelete.map { "Permanently delete “\(Self.title(of: $0))”?" } ?? "",
                 isPresented: Binding(

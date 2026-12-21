@@ -33,11 +33,16 @@ extension ArchiveModel {
     /// surviving selection is kept and an externally-deleted one falls back to
     /// the placeholder, both for free. That is the same path a selection deleted
     /// between sessions already took.
-    func refreshIfChangedExternally() {
+    ///
+    /// **The reads are off the main actor** (slice 95). They take the archive's lock,
+    /// which a write of ours holds while it works, so on the main thread a check during a
+    /// 1 GB attach waited 425 ms. Waiting there is also what finds another process's change
+    /// during a long import: its lock is free for about 1% of the time, so a check that
+    /// skipped or tried once would leave the window stale until the import ended
+    /// (`/code-review`).
+    func refreshIfChangedExternally() async {
         nextExternalChangePollDelay = Self.externalChangePollInterval
         guard let archive else { return }
-        // Second, and off the main actor — see `reconcileIfStaleExternally`.
-        defer { reconcileIfStaleExternally() }
         // **While a delivery is in flight the sweep rides the poll** (slice 61,
         // fork f), rather than only `refresh()`. Nothing commits during a
         // delivery, so the token below never moves and a reconcile that is
@@ -47,14 +52,13 @@ extension ArchiveModel {
         // transient; the cost is one `stat` per manifest entry per second, on an
         // archive that is by definition busy receiving one.
         if deliveryInFlightSince != nil || fileSweepCoalesced { reloadFileDamage() }
-        // **Not while this window is writing** (slice 95). Both reads below take the
-        // archive's lock on the main thread, and a write holds it while it works: a
-        // read during a 1 GB attach waited 425 ms. A reconcile counts, since its index
-        // rebuild holds the lock too. Nothing is missed: both compare against what the window last
-        // saw, so the next tick finds whatever another process did meanwhile.
-        guard !hasMutationsInFlight, reconcileTask == nil else { return }
-        reloadTrashIfChangedExternally()
-        guard let token = archive.externalChangeToken() else { return }
+        let seen = await Self.readExternalState(archive)
+        // Closed, or on another archive, while that waited.
+        guard !Task.isCancelled, self.archive === archive else { return }
+        // Last, and off the main actor — see `reconcileIfStaleExternally`.
+        defer { reconcileIfStaleExternally() }
+        reloadTrashIfChanged(from: seen.trashEntryCount)
+        guard let token = seen.token else { return }
         defer { lastExternalChangeToken = token }
         // No baseline yet (the token was unreadable at load) — adopt this one
         // rather than refreshing on a comparison we can't make.
@@ -65,6 +69,14 @@ extension ArchiveModel {
         let cost = ContinuousClock.now - started
         nextExternalChangePollDelay = min(
             max(Self.externalChangePollInterval, cost * 9), Self.maxExternalChangePollInterval)
+    }
+
+    /// What the check compares, read together off the main actor.
+    @concurrent
+    private nonisolated static func readExternalState(
+        _ archive: Archive
+    ) async -> (token: Int?, trashEntryCount: Int) {
+        (archive.externalChangeToken(), archive.trashedItemCount())
     }
 
     /// Picks up a change that reached the *files* without any process committing

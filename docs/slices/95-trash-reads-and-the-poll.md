@@ -23,13 +23,16 @@ process's changes.
 1. **The trash reads skip the manifest and keep the lock** *(agreed)*: the count, the two
    listings and the two content reads use `withIndex`. *The alternative:* a count that
    takes no lock. It gains little, since the same check takes the lock for its token.
-2. **The check skips its main-thread reads while this window is writing** *(agreed)*. That
-   means a mutation in flight, or the poll's own reconcile, whose index rebuild holds the
-   lock just as long. Nothing is missed: both reads compare against what the window last
-   saw, so the next check finds whatever another process did meanwhile.
-   *The alternative:* only drop the manifest read, and keep the stall.
+2. **The check reads off the main thread** *(changed from what was agreed, after
+   `/code-review`)*. It waits there for the lock as long as it needs, then compares on the
+   main thread. As agreed, the check was to skip while this window was writing. But a long
+   import is one write that frees the lock between files, so the window would have stopped
+   showing another process's changes until the import ended. Trying the lock once has the
+   same fault: during a 300-file import it was free on about 1% of checks, though a wait
+   got it within 30 ms.
 3. **`TrashView.onAppear` is the one trigger on the way in** *(agreed)*. It runs before the
-   first frame, which `activeTab` doesn't. While the Trash shows, `refresh()`, the purges
+   first frame, which `activeTab` doesn't, so it sets `activeTab` itself: a write landing
+   in between would otherwise update the count and not the rows (`/code-review`). While the Trash shows, `refresh()`, the purges
    and the poll reload it as before.
 
 ## Out of scope
@@ -37,7 +40,7 @@ process's changes.
 - **One engine read for both listings.** Each reads every entry's `deletion.json`, about
   60 ms per thousand entries for the two (86), and only while the Trash shows.
 - **Other main-thread reads that wait on a write,** such as selecting a row during a large
-  attach.
+  attach, or reloading the lists once a check has found a change.
 
 ## The Mac surface
 
@@ -48,11 +51,14 @@ Unchanged: no command, shortcut, label or restored state moves.
 - **Engine tests** (macOS and Linux): the trash reads leave the cached manifest alone, and
   still agree with each other.
 - **App tests:**
-  - a check made while a write, or a reconcile, holds the lock returns without waiting;
-  - a change another process makes meanwhile appears at the next check;
-  - entering the Trash area alone lists nothing; its view's request does.
+  - a check made while a write holds the lock leaves the main thread free, and shows
+    another process's change once the lock is free;
+  - that change appears while a long mutation that isn't holding the lock is still going;
+  - entering the Trash area alone lists nothing; its view's request does, and a write
+    landing straight after it is listed.
 - No accessibility audit: no control changes.
 - **Hand-test (the user's),** on a throwaway archive: attach a very large file and scroll
-  the sidebar meanwhile, with no hitch. With the Trash open, run `genea trash empty` in
+  the sidebar meanwhile, with no hitch. Import a few hundred files and run `genea` to add a
+  person meanwhile: they appear before the import ends. With the Trash open, run `genea trash empty` in
   Terminal: the rows and the count go within a second or two. Open and leave the Trash a
   few times; it never shows an old list first.

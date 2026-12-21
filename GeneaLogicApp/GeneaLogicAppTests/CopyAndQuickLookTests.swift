@@ -243,7 +243,7 @@ import Testing
 
         await model.act { model.detachFile(kept.1.uid, from: kept.0) }
         await model.act { model.detachFile(lost.1.uid, from: lost.0) }
-        model.reloadTrash(listing: true)
+        model.trashAppeared()
 
         let hasContent = Dictionary(
             uniqueKeysWithValues: model.trashedFiles.map { ($0.uid, $0.hasContent) })

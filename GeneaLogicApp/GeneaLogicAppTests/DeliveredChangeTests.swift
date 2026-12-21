@@ -65,7 +65,7 @@ import Testing
         // Still showing the old title: nothing has looked yet.
         #expect(model.artifacts.first?.title == "Before")
 
-        model.refreshIfChangedExternally()
+        await model.refreshIfChangedExternally()
         await model.reconcileSettled()
 
         #expect(model.artifacts.first?.title == "After")
@@ -103,7 +103,7 @@ import Testing
         _ = try otherMachine.addPerson(PersonDraft(given: "Ada", surname: "Lovelace"))
         try deliver(["manifest.json"], from: other, to: root)
 
-        model.refreshIfChangedExternally()
+        await model.refreshIfChangedExternally()
         await model.reconcileSettled()
         await model.fileSweepSettled()
 
@@ -127,7 +127,7 @@ import Testing
         model.load()
 
         for _ in 0..<5 {
-            model.refreshIfChangedExternally()
+            await model.refreshIfChangedExternally()
             await model.reconcileSettled()
         }
 

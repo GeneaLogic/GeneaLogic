@@ -107,7 +107,7 @@ import Testing
     /// until something rebuilds (56's hand-test, and ARCHITECTURE §10.4). So this
     /// covers fork (e) for what it actually claims — damage another process
     /// *commits* — and not for damage that merely appears on disk.
-    @Test func damageArrivingUnderAnOpenWindowIsNoticedAndSplitByList() throws {
+    @Test func damageArrivingUnderAnOpenWindowIsNoticedAndSplitByList() async throws {
         let (model, root) = try AppTestSupport.makeModel(undo: false)
         defer { AppTestSupport.remove(root) }
 
@@ -126,7 +126,7 @@ import Testing
         let otherWriter = try Archive.open(at: root)
         _ = try otherWriter.rebuildIndex()
 
-        model.refreshIfChangedExternally()
+        await model.refreshIfChangedExternally()
 
         #expect(model.hasStandingDamage)
         #expect(model.unreadableArtifacts.map(\.label) == [slug])

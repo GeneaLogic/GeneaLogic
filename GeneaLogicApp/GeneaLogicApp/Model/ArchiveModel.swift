@@ -130,7 +130,7 @@ final class ArchiveModel {
     var trashedFiles: [TrashedFile] = []
 
     /// What `trashedItemCount()` said at the last `reloadTrash`, for the poll to compare
-    /// against (`reloadTrashIfChangedExternally`). Never shown.
+    /// against (`reloadTrashIfChanged`). Never shown.
     @ObservationIgnored var trashEntryCount = 0
 
     /// The artifacts and files (by raw uid) whose Move to Trash is still on its way, so a
