@@ -279,13 +279,16 @@ struct ArchiveSidebar: View {
     // MARK: - Review
 
     private var reviewCount: String {
-        SidebarCount.review(model.reviewRows.count, isScanning: model.isScanningDuplicates)
+        SidebarCount.review(
+            model.reviewRows.count,
+            isScanning: model.isScanningDuplicates || model.isAwaitingNames,
+            isCounting: model.isCountingReview)
     }
 
     @ViewBuilder
     private var reviewRows: some View {
         let rows = model.reviewSidebarRows()
-        if rows.isEmpty {
+        if rows.isEmpty && !model.isAwaitingNames {
             emptyRow("Nothing to review")
         }
         ForEach(rows) { row in
@@ -514,14 +517,11 @@ struct ArchiveSidebar: View {
         return sections
     }
 
-    /// Whether the section's rows include `item`, collapsed or not. Review's lanes are
-    /// asked one by one, which doesn't build the whole worklist (`reviewRows`).
+    /// Whether the section's rows include `item`, collapsed or not.
     private func isListed(_ item: SidebarItem, artifacts: ShownArtifacts) -> Bool {
         switch item {
         case .review(let id):
-            model.reviewItems.contains { $0.id == id } || model.factItems.contains { $0.id == id }
-                || model.relationshipItems.contains { $0.id == id }
-                || model.duplicateItems.contains { $0.id == id }
+            model.reviewRows.contains { $0.id == id }
         case .artifact(let id): artifacts.visible.contains { $0.uid == id }
         case .person(let id): model.displayedPersons.contains { $0.uid == id }
         case .trash: true
@@ -603,6 +603,10 @@ private struct SidebarSectionHeader<Controls: View>: View {
 
     @State private var isHovering = false
 
+    private var spokenCount: String {
+        count == SidebarCount.countingText ? SidebarCount.countingSpoken : count
+    }
+
     var body: some View {
         HStack(spacing: 6) {
             Button(action: toggle) {
@@ -638,7 +642,7 @@ private struct SidebarSectionHeader<Controls: View>: View {
         // other verbs are named actions, and Filter and Sort are in the View menu.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(isExpanded ? count : "\(count), collapsed")
+        .accessibilityValue(isExpanded ? spokenCount : "\(spokenCount), collapsed")
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint(isExpanded ? "Collapses the section" : "Expands the section")
         .accessibilityAction { toggle() }

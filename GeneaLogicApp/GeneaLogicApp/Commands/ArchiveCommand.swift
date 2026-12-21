@@ -634,6 +634,9 @@ struct CommandContext: Equatable {
     /// A Review decision is still being written. Its row stays until the write lands, so
     /// Review's two verbs wait rather than decide that row a second time.
     var isDecidingReview = false
+    /// The names lane is being matched again, after an undo or an edit. Until it is, a name
+    /// row may lack the candidate that belongs on top, so a name's verdicts wait.
+    var isMatchingNames = false
 
     /// The subject the menu bar acts on, taken from the selection, or `nil` when there is
     /// nothing selected for the command to act on.
@@ -682,9 +685,11 @@ struct CommandContext: Equatable {
         // the tree's focus is the people selection. A sidebar row names its own person.
         case .showInTree: return fromSidebar || activeTab != .tree
         case .acceptSuggestion:
-            return !isDecidingReview && subject.reviewLane?.canAccept == true
+            return !isDecidingReview && !awaitsNames(subject)
+                && subject.reviewLane?.canAccept == true
         case .declineSuggestion:
-            return !isDecidingReview && subject.reviewLane?.canDecline == true
+            return !isDecidingReview && !awaitsNames(subject)
+                && subject.reviewLane?.canDecline == true
         case .mergeDuplicate: return !isDecidingReview && subject.reviewLane == .duplicate
         case .somebodyNew: return subject.reviewLane?.isName == true
         // Tree has no controls with nobody in it.
@@ -698,12 +703,17 @@ struct CommandContext: Equatable {
         case .fewerDescendants:
             return personCount > 0 && treeDepths.descendants > TreeDepths.range.lowerBound
         // A row's verdict is a Review decision like the keys', so it waits as they do.
-        case .confirmCandidate, .rejectCandidate, .recordSuggestedFact,
-            .recordSuggestedRelationship, .dismissSuggestedRelationship:
+        case .confirmCandidate, .rejectCandidate:
+            return !isDecidingReview && !isMatchingNames && subject.offers(command)
+        case .recordSuggestedFact, .recordSuggestedRelationship, .dismissSuggestedRelationship:
             return !isDecidingReview && subject.offers(command)
         default:
             return command.subjectKind.isRow ? subject.offers(command) : true
         }
+    }
+
+    private func awaitsNames(_ subject: CommandSubject) -> Bool {
+        isMatchingNames && subject.reviewLane?.isName == true
     }
 
     /// Whether the menu bar's item for `command` is live.

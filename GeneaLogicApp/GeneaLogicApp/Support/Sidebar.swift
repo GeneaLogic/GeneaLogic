@@ -165,11 +165,18 @@ enum SidebarCount {
         shown == total ? "\(total)" : "\(shown) of \(total)"
     }
 
-    /// Review's count, with an ellipsis while the duplicates scan is still running, so a
-    /// number that will grow doesn't read as the whole.
-    static func review(_ count: Int, isScanning: Bool) -> String {
-        isScanning ? "\(count)…" : "\(count)"
+    /// Review's count, with an ellipsis while a scan is still running, so a number that may
+    /// change doesn't read as the whole. **Only the ellipsis until the first answers**
+    /// (slice 94's hand-test): a lane still to arrive can be most of the count, so a number
+    /// then is a guess.
+    static func review(_ count: Int, isScanning: Bool, isCounting: Bool = false) -> String {
+        if isCounting { return countingText }
+        return isScanning ? "\(count)…" : "\(count)"
     }
+
+    /// The count before there is one, and what VoiceOver says for it instead.
+    static let countingText = "…"
+    static let countingSpoken = "Counting"
 }
 
 /// One row of the sidebar's Review section. The lanes run one after another: names,

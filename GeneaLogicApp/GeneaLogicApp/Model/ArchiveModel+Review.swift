@@ -1,6 +1,7 @@
 import Foundation
 import GeneaLogicArchive
 import GeneaLogicExtract
+import GeneaLogicMatch
 import GeneaLogicModel
 
 extension ArchiveModel {
@@ -61,68 +62,158 @@ extension ArchiveModel {
 
     // MARK: - Matching (slice 45e)
 
-    /// Rebuilds the worklist from the archive.
+    /// Brings the worklist up to date: its rows now, and the names lane's matching in the
+    /// background.
     ///
     /// Runs when the window opens (slice 84: Review's count is in the sidebar on every
     /// area), from Refresh, and from `refresh()`, so a decision, an undo, or an edit made
     /// in another section is reflected. **A recompute cannot reorder the queue**, which is
     /// what makes wiring it to every mutation safe rather than disorienting: the engine
     /// returns document order (artifact `uid`, then the record's own mention order), and a
-    /// decision on one pair moves nothing else. Patching the list in place instead would
-    /// save a sweep this archive can't measure and would leave ⌘Z showing a stale queue.
+    /// decision on one pair moves nothing else.
     ///
-    /// Synchronous, on the main actor, like every other `Archive` call here: the real
-    /// archive is 22 mentions × 11 persons, and the engine builds the conclusions corpus
-    /// once for the whole sweep rather than once per artifact. An archive large enough to
-    /// make that visible wants a progress affordance and an off-main read, which is a
-    /// different slice than this one.
-    func refreshReviewWorklist() {
+    /// **The matching is off the main actor** (slice 94, #63). It grows with unresolved
+    /// names × people, 300 ms for 100 × 413, and every edit paid it. The facts and
+    /// relationships lanes are linear, a few milliseconds, and stay here.
+    ///
+    /// While it runs, a name's verdicts wait (`isMatchingNames`): after an undo or an edit
+    /// its row may lack the candidate that belongs on top.
+    func refreshReviewWorklist(rematchingNames: Bool = true) {
         hasLoadedReviewWorklist = true
         guard let archive else {
+            nameScan.cancel()
+            nameAnswer = []
             reviewItems = []
             factItems = []
+            relationshipItems = []
             return
         }
-        // Cached per artifact: a record carrying five mentions is one decode, not five.
-        var records: [ArtifactID: Artifact] = [:]
+        // Read once for both lanes: each read decodes the whole link table.
+        let links = archive.links(includeRejected: true)
+        showNames(archive, links: links)
+        refreshFactSuggestions(archive, links: links.filter { !$0.isRejection })
+        refreshRelationshipSuggestions(archive)
+        if rematchingNames { nameScan.request() }
+    }
 
-        reviewItems = archive.suggestLinks().compactMap { group in
+    /// Takes the matcher's answer, which may predate edits made while it ran.
+    ///
+    /// An `overtaken` one is added to the last rather than replacing it: a name confirmed
+    /// when the scan read the archive, and unconfirmed since, would otherwise leave the
+    /// list until the next answer, and take the selection off its row (94's
+    /// `/code-review`). What has truly gone goes with the first answer not overtaken.
+    func receiveNames(_ answer: [MentionSuggestions], overtaken: Bool) {
+        nameAnswer = overtaken ? Self.adding(nameAnswer, to: answer) : answer
+        guard let archive else { return }
+        showNames(archive, links: nameAnswer.isEmpty ? [] : archive.links(includeRejected: true))
+    }
+
+    /// `answer`, with the mentions and candidates only `previous` has. `showNames` orders
+    /// the mentions; the candidates are ranked here, as the matcher ranks them.
+    private static func adding(
+        _ previous: [MentionSuggestions], to answer: [MentionSuggestions]
+    ) -> [MentionSuggestions] {
+        var missing = Dictionary(
+            previous.map { ($0.mention, $0.candidates) }, uniquingKeysWith: { first, _ in first })
+        let merged = answer.map { group in
+            guard let old = missing.removeValue(forKey: group.mention) else { return group }
+            let known = Set(group.candidates.map(\.personID))
+            let extra = old.filter { !known.contains($0.personID) }
+            guard !extra.isEmpty else { return group }
+            return MentionSuggestions(
+                mention: group.mention,
+                candidates: (group.candidates + extra).sorted {
+                    ($1.match.aggregateConfidence, $0.personID.raw)
+                        < ($0.match.aggregateConfidence, $1.personID.raw)
+                })
+        }
+        return merged + previous.filter { missing[$0.mention] != nil }
+    }
+
+    /// Reads and scores the names lane, off the main actor.
+    ///
+    /// The read is here too, not on the main actor as the duplicates scan's is: it decodes
+    /// every artifact. It holds `Archive`'s lock only while it reads, so a main-actor read
+    /// waits for that at most, and never for the scoring. `@concurrent`: see
+    /// `scoreDuplicates`.
+    @concurrent
+    private nonisolated static func matchNames(_ archive: Archive) async -> [MentionSuggestions] {
+        Archive.suggestLinks(in: archive.linkSuggestionInput())
+    }
+
+    /// The names lane's scan, which `nameScan` runs.
+    func scanNames() async -> [MentionSuggestions]? {
+        guard let archive else { return nil }
+        return await Self.matchNames(archive)
+    }
+
+    /// The names lane: the matcher's last answer, **less whatever no longer holds** (slice
+    /// 94) — a mention resolved or gone from its record, a pair rejected, a person gone.
+    ///
+    /// Run on every `refresh()`, so a decided row leaves in the turn its write lands
+    /// though the next answer is still being computed, and Review's keys need not wait for
+    /// it; and on every answer, so one computed before a decision can't bring its row back.
+    /// What an edit *adds* (a row ⌘Z returns, a new score) comes with the next answer, and
+    /// until then the verdicts wait (`isMatchingNames`).
+    private func showNames(_ archive: Archive, links: [EvidenceLink]) {
+        guard !nameAnswer.isEmpty else {
+            reviewItems = []
+            return
+        }
+        // The matcher's own skip rules (`MatchCorpus.forSuggestion`).
+        var resolved: Set<MentionRef> = []
+        var rejections: [MentionRef: [EvidenceLink]] = [:]
+        for link in links {
+            let mention = MentionRef(artifact: link.artifactUid, localRef: link.personMentionRef)
+            if link.reviewStatus == .humanConfirmed { resolved.insert(mention) }
+            if link.isRejection { rejections[mention, default: []].append(link) }
+        }
+        let people = Dictionary(
+            persons.map { ($0.uid, $0) }, uniquingKeysWith: { first, _ in first })
+        // Cached per artifact: a record carrying five mentions is one decode, not five.
+        var records: [ArtifactID: Artifact?] = [:]
+
+        // Document order, the matcher's own: imposed here too, since an overtaken answer's
+        // mentions and the last one's are drawn together.
+        let rows = nameAnswer.compactMap { group -> (position: Int, item: ReviewItem)? in
+            guard !resolved.contains(group.mention) else { return nil }
             let artifactID = group.mention.artifact
-            let record: Artifact?
-            if let cached = records[artifactID] {
-                record = cached
-            } else {
-                record = archive.artifact(withID: artifactID)
-                if let record { records[artifactID] = record }
-            }
+            let record = records[artifactID] ?? archive.artifact(withID: artifactID)
+            records[artifactID] = .some(record)
             guard let record,
-                let mention = record.personsMentioned.first(
+                let position = record.personsMentioned.firstIndex(
                     where: { $0.localRef == group.mention.localRef })
             else { return nil }
 
-            return ReviewItem(
+            let tombstones = rejections[group.mention] ?? []
+            let rejected = Set(tombstones.map(\.personUid))
+            let candidates = group.candidates.compactMap { candidate -> ReviewCandidate? in
+                guard !rejected.contains(candidate.personID),
+                    let person = people[candidate.personID]
+                else { return nil }
+                return ReviewCandidate(suggestion: candidate, person: person)
+            }
+            let item = ReviewItem(
                 mention: group.mention,
                 artifactTitle: record.title,
-                recordedMention: mention,
-                candidates: group.candidates.map { candidate in
-                    ReviewCandidate(
-                        suggestion: candidate,
-                        person: persons.first { $0.uid == candidate.personID })
-                },
-                // Filled in below, for the few items that can read them.
-                rejectedLinks: [])
+                recordedMention: record.personsMentioned[position],
+                candidates: candidates,
+                rejectedLinks: candidates.isEmpty ? tombstones : [])
+            return (position, item)
         }
-        fillRejections(archive)
-        refreshFactSuggestions(archive)
-        refreshRelationshipSuggestions(archive)
+        reviewItems = rows.sorted {
+            ($0.item.mention.artifact.raw, $0.position)
+                < ($1.item.mention.artifact.raw, $1.position)
+        }.map(\.item)
     }
 
     // MARK: - Review's commands (slice 83)
 
-    /// The worklist in the sidebar's order, the order Review's keys walk. Drawn from the
-    /// sidebar's rows, so the two orders are one (`ReviewSidebarRow.rows`).
-    var reviewRows: [ReviewTarget] {
-        reviewSidebarRows(showingScan: false).compactMap(\.target)
+    /// Redraws `reviewRows` from the sidebar's rows, so the two orders are one
+    /// (`ReviewSidebarRow.rows`). Called as each lane is assigned.
+    func updateReviewRows() {
+        let rows = reviewSidebarRows(showingScan: false).compactMap(\.target)
+        if rows != reviewRows { reviewRows = rows }
     }
 
     /// The sidebar's Review rows: every lane, and the duplicates scan's place while its
@@ -134,14 +225,10 @@ extension ArchiveModel {
             isScanningDuplicates: showingScan && isScanningDuplicates)
     }
 
-    /// The selected row, if it is still on the worklist. Looked up lane by lane rather
-    /// than through `reviewRows`, which a menu item would rebuild on every draw.
+    /// The selected row, if it is still on the worklist.
     var selectedReviewRow: ReviewTarget? {
         guard let id = selectedReviewID else { return nil }
-        return reviewItems.first { $0.id == id }?.target
-            ?? factItems.first { $0.id == id }?.target
-            ?? relationshipItems.first { $0.id == id }?.target
-            ?? duplicateItems.first { $0.id == id }?.target
+        return reviewRows.first { $0.id == id }
     }
 
     /// Runs one Review verb, counting the write it starts as a Review decision, which the
@@ -172,9 +259,11 @@ extension ArchiveModel {
         let moved = ReviewTarget.selection(
             selected, before: decision.before, after: reviewRows)
         let rowLeft = moved != selected
-        let next = rowLeft ? moved.flatMap { id in
-            reviewSidebarRows().first { $0.id == id }?.spokenTitle
-        } : nil
+        let next =
+            rowLeft
+            ? moved.flatMap { id in
+                reviewSidebarRows().first { $0.id == id }?.spokenTitle
+            } : nil
         Announcement.post(decision.text(next: next))
         if rowLeft { reviewFocusRequests += 1 }
     }
@@ -237,11 +326,16 @@ extension ArchiveModel {
         }
     }
 
+    /// On a name row, decides the candidate `target` was drawn with, whose name its menu
+    /// item shows, and nothing if they are no longer offered: an answer landing while the
+    /// menu is open can put someone else on top.
     private func accept(_ target: ReviewTarget) {
         switch target.lane {
         case .name:
             guard let item = reviewItems.first(where: { $0.id == target.id }),
-                let top = item.candidates.first
+                let top = item.candidates.first(where: {
+                    $0.suggestion.personID == target.topPerson
+                })
             else { return }
             confirmSuggestion(top.suggestion)
         case .facts:
@@ -268,7 +362,9 @@ extension ArchiveModel {
         switch target.lane {
         case .name:
             guard let item = reviewItems.first(where: { $0.id == target.id }),
-                let top = item.candidates.first
+                let top = item.candidates.first(where: {
+                    $0.suggestion.personID == target.topPerson
+                })
             else { return }
             rejectSuggestion(top.suggestion)
         case .relationship:
@@ -301,8 +397,10 @@ extension ArchiveModel {
     /// by `SuggestedFacts` — the same code the person pane calls — because a lane that
     /// disagreed with the person pane about the same person would be a silent
     /// contradiction with no way for the user to tell which surface was right.
-    private func refreshFactSuggestions(_ archive: Archive) {
-        let linksByPerson = Dictionary(grouping: archive.links(), by: \.personUid)
+    ///
+    /// `links` is every link but the rejections, read by the caller for the names lane too.
+    private func refreshFactSuggestions(_ archive: Archive, links: [EvidenceLink]) {
+        let linksByPerson = Dictionary(grouping: links, by: \.personUid)
         // Both endpoints, so a couple fact is seen from either partner — the same set
         // `relationships(of:)` would return, without a query per person.
         var relationshipsByPerson: [PersonID: [Relationship]] = [:]
@@ -451,104 +549,98 @@ extension ArchiveModel {
     /// undo from re-running the expensive one to restore a row in the cheap one.
     private func refreshLane(for subject: DismissalSubject) {
         switch subject {
-        case .samePerson: refreshDuplicateCandidates()
+        case .samePerson:
+            showDuplicates()
+            refreshDuplicateCandidates()
         default: if hasLoadedReviewWorklist { refreshReviewWorklist() }
         }
     }
 
     // MARK: - The duplicates lane (slice 45m)
 
-    /// Rebuilds the duplicates lane **off the main actor**.
+    /// Re-scans the duplicates lane **off the main actor**, sharing a scan already asked
+    /// for (`CoalescedScan`).
     ///
-    /// Every other Review sweep is a linear read this archive cannot measure. This one is
-    /// `n(n−1)/2` scored pairs under `Archive`'s lock (45j's review raised it), so running
-    /// it inline the way `refreshReviewWorklist` runs would freeze the window on an archive
-    /// large enough to have duplicates worth finding. `Archive` is `@unchecked Sendable`
-    /// behind that lock, so the scan is simply a detached read whose result is applied back
-    /// here; the lock still serializes it against any concurrent write.
-    ///
-    /// **Not run on every `refresh()`**, unlike the other lanes. A quadratic sweep on every
-    /// mutation is the cost this indirection exists to avoid, and unlike the names lane the
-    /// answer does not change under an ordinary edit — so it runs when the window opens, on
-    /// entering Review, from Refresh, and from `refresh()` only when the people changed. What *does* invalidate it immediately is a decision on one
-    /// of its own rows, and those drop the row locally rather than re-scanning.
+    /// Every other Review sweep is linear, or bounded by the names left to resolve. This
+    /// one is `n(n−1)/2` scored pairs (45j's review raised it), so it does **not** run on
+    /// every `refresh()`: an ordinary edit doesn't change its answer. It runs when the
+    /// window opens, on entering Review, from Refresh, and from `refresh()` only when the
+    /// people changed. A decision on one of its own rows drops the row without a scan.
+    func refreshDuplicateCandidates() {
+        guard archive != nil else {
+            duplicateScan.cancel()
+            duplicateAnswer = []
+            duplicateItems = []
+            return
+        }
+        duplicateScan.request()
+    }
+
     /// Re-scans **only if the lane has been shown**, for a change that invalidates it
     /// structurally — a person ceasing to exist, which every merge and every delete does.
     ///
-    /// This is the fix for a bug the first hand-test found: a merge left its own row in
-    /// the lane, still naming the absorbed person, and clicking Merge on it a second time
-    /// threw `personNotFound`. A stale row here is not merely out of date — it **offers an
-    /// operation that cannot succeed**, which no other Review row can do.
-    ///
-    /// A full re-scan rather than dropping the row, because a merge genuinely changes the
-    /// answer for *other* pairs too: the survivor absorbed the other record's names and
-    /// facts, so it now scores differently against everyone. Removing one row would leave
-    /// the rest quietly wrong.
+    /// A full re-scan rather than only dropping the rows that name them (`showDuplicates`),
+    /// because a merge genuinely changes the answer for *other* pairs too: the survivor
+    /// absorbed the other record's names and facts, so it now scores differently against
+    /// everyone.
     func refreshDuplicateCandidatesIfShown() {
         guard hasScannedDuplicates || isScanningDuplicates else { return }
         refreshDuplicateCandidates()
     }
 
-    /// Drops every duplicates row naming `person`, *now*, ahead of the re-scan.
+    /// Takes the sweep's answer, which may predate edits made while it ran. An `overtaken`
+    /// one keeps the pairs only the last answer has, as `receiveNames` does.
+    func receiveDuplicates(_ answer: [DuplicateCandidate], overtaken: Bool) {
+        if overtaken {
+            let known = Set(answer.map { [$0.person1, $0.person2] })
+            let extra = duplicateAnswer.filter { !known.contains([$0.person1, $0.person2]) }
+            // The sweep's own ranking.
+            duplicateAnswer = (answer + extra).sorted {
+                ($1.match.aggregateConfidence, $0.person1.raw, $0.person2.raw)
+                    < ($0.match.aggregateConfidence, $1.person1.raw, $1.person2.raw)
+            }
+        } else {
+            duplicateAnswer = answer
+        }
+        showDuplicates()
+    }
+
+    /// The duplicates lane: the sweep's last answer, **less whatever no longer holds**
+    /// (slice 94) — a person gone, a pair dismissed. Run on every `refresh()` and every
+    /// answer, as `showNames` is.
     ///
-    /// The scan is asynchronous and deliberately leaves the old rows up while it runs (so
-    /// Refresh doesn't flash the lane empty), which would leave a row offering a merge of
-    /// a person who no longer exists for as long as the sweep takes. These rows are known
-    /// dead the instant the person goes, so they don't wait for the answer.
-    func dropDuplicateRows(naming person: PersonID) {
-        duplicateItems.removeAll {
-            $0.candidate.person1 == person || $0.candidate.person2 == person
+    /// A row naming a person who has gone is not merely out of date: it **offers an
+    /// operation that cannot succeed**. The first hand-test of this lane found it, merging
+    /// from the same row twice.
+    func showDuplicates() {
+        guard let archive, !duplicateAnswer.isEmpty else {
+            duplicateItems = []
+            return
+        }
+        let people = Dictionary(
+            persons.map { ($0.uid, $0) }, uniquingKeysWith: { first, _ in first })
+        // Both sides hold the pair in canonical order: the record by `Dismissal`'s rule,
+        // the candidate by the sweep's.
+        let dismissed = Set(
+            archive.dismissals().filter { $0.subject == .samePerson }
+                .map { [$0.person1Uid, $0.person2Uid] })
+        duplicateItems = duplicateAnswer.compactMap { candidate in
+            guard let first = people[candidate.person1], let second = people[candidate.person2],
+                !dismissed.contains([candidate.person1, candidate.person2])
+            else { return nil }
+            return DuplicateReviewItem(candidate: candidate, first: first, second: second)
         }
     }
 
-    /// **One scan at a time; a request during one runs once after it** (84's
-    /// `/code-review`). Cancel-and-replace started a new full sweep per request, and the
-    /// engine's scoring never checks for cancellation, so a run of edits on a large
-    /// archive ran that many quadratic sweeps at once, on every core, to keep the last.
-    /// The running scan's answer is discarded when a request came in during it: it
-    /// predates that request, and could name a person merged away since, offering a merge
-    /// that can only fail (`dropDuplicateRows`). The file sweep coalesces the same way.
-    func refreshDuplicateCandidates() {
-        guard let archive else {
-            duplicateScanTask?.cancel()
-            duplicateScanTask = nil
-            duplicateScanRequested = false
-            duplicateItems = []
-            isScanningDuplicates = false
-            return
-        }
-        isScanningDuplicates = true
-        guard duplicateScanTask == nil else {
-            duplicateScanRequested = true
-            return
-        }
-        duplicateScanRequested = false
-        duplicateScansStarted += 1
-        // **The read is here, on the main actor, and it is linear** — one pass over the
-        // conclusions to build the snapshot, the same cost the other two lanes pay. Only
-        // the quadratic scoring goes off-actor, and it takes no lock, so an archive read
-        // from anywhere else does not queue behind it. Scoring *inside* `withIndex` on a
-        // background thread would have moved the freeze rather than removed it (45m's
-        // `/code-review`).
-        let input = archive.duplicateScanInput()
-        duplicateScanTask = Task { [weak self] in
-            let candidates = await Self.scoreDuplicates(input)
-            guard !Task.isCancelled, let self else { return }
-            self.duplicateScanTask = nil
-            // Asked again while this ran: this answer is already behind, so run again.
-            if self.duplicateScanRequested {
-                self.refreshDuplicateCandidates()
-                return
-            }
-            self.duplicateItems = candidates.map { candidate in
-                DuplicateReviewItem(
-                    candidate: candidate,
-                    first: self.persons.first { $0.uid == candidate.person1 },
-                    second: self.persons.first { $0.uid == candidate.person2 })
-            }
-            self.isScanningDuplicates = false
-            self.hasScannedDuplicates = true
-        }
+    /// The duplicates lane's scan, which `duplicateScan` runs.
+    ///
+    /// **The read is here, on the main actor, and it is linear** — one pass over the
+    /// conclusions to build the snapshot, about 3 ms for 400 people. Only the quadratic
+    /// scoring goes off-actor, and it takes no lock, so an archive read from anywhere else
+    /// does not queue behind it (45m's `/code-review`).
+    func scanDuplicates() async -> [DuplicateCandidate]? {
+        guard let archive else { return nil }
+        return await Self.scoreDuplicates(archive.duplicateScanInput())
     }
 
     /// The quadratic half, off the main actor.
@@ -593,9 +685,9 @@ extension ArchiveModel {
             if !alreadyDeclined {
                 registerDismissalRemoval(dismissal, actionName: "Not a Duplicate")
             }
-            // Dropped locally rather than by re-scanning: the sweep is quadratic, and its
-            // answer for every *other* pair is unchanged by this decision.
-            duplicateItems.removeAll { $0.id == item.id }
+            // Dropped without re-scanning: the sweep is quadratic, and its answer for every
+            // *other* pair is unchanged by this decision.
+            showDuplicates()
             bump()
         }
     }
@@ -629,46 +721,13 @@ extension ArchiveModel {
             } commit: { _ in
                 // Redo drops the row it declined, without re-deriving either lane: the
                 // record is back, so the sweep would return the same list minus this row.
-                model.duplicateItems.removeAll {
-                    $0.candidate.person1 == dismissal.person1Uid
-                        && $0.candidate.person2 == dismissal.person2Uid
-                }
+                model.showDuplicates()
                 model.relationshipItems.removeAll {
                     $0.suggestion.dismissalSubject == dismissal.subject
                         && $0.suggestion.person1 == dismissal.person1Uid
                         && $0.suggestion.person2 == dismissal.person2Uid
                 }
                 model.bump()
-            }
-        }
-    }
-
-    /// Collects each **candidate-less** item's existing rejection tombstones.
-    ///
-    /// A second pass, and scoped to the empty items on purpose. `rejectedLinks` is only
-    /// ever read to explain an empty candidate list (see
-    /// `ReviewItem.noCandidateExplanation(floor:)`) and to offer the un-reject that undoes
-    /// it, and `links(forArtifact:)` decodes **every link in the archive** on each call — so
-    /// reading eagerly made building the worklist O(artifacts × links) main-actor JSON
-    /// decodes, on every mutation, to answer a question almost none of the rows ask. On the
-    /// real archive that is 2 artifacts rather than 20; a fully-triaged archive asks nothing.
-    ///
-    /// Deliberately the "record on disk" reading of `links(forArtifact:)` rather than the
-    /// citation one (45c's rule): a tombstone is exactly what is being looked for.
-    private func fillRejections(_ archive: Archive) {
-        var rejections: [ArtifactID: [EvidenceLink]] = [:]
-        for index in reviewItems.indices where reviewItems[index].candidates.isEmpty {
-            let artifactID = reviewItems[index].mention.artifact
-            let onRecord =
-                rejections[artifactID]
-                ?? {
-                    let found = archive.links(forArtifact: artifactID, includeRejected: true)
-                        .filter(\.isRejection)
-                    rejections[artifactID] = found
-                    return found
-                }()
-            reviewItems[index].rejectedLinks = onRecord.filter {
-                $0.personMentionRef == reviewItems[index].mention.localRef
             }
         }
     }
