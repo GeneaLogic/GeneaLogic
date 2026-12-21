@@ -44,7 +44,7 @@ import Testing
     /// One turn of the archive window's loop, with both of its off-main tasks
     /// awaited — the reconcile first, since it is what starts the sweep.
     private func poll(_ model: ArchiveModel) async {
-        model.refreshIfChangedExternally()
+        await model.refreshIfChangedExternally()
         await model.reconcileSettled()
         await model.fileSweepSettled()
     }
@@ -248,11 +248,11 @@ import Testing
         await poll(model)
         #expect(model.incomingChange == .receiving)
 
-        // Two poll ticks with no suspension between them, which is what the app
-        // does for as long as a delivery is in flight.
-        model.refreshIfChangedExternally()
+        // What each poll tick asks for while a delivery is in flight, twice with no
+        // suspension between, as when one walk outlasts a tick.
+        model.reloadFileDamage()
         let walking = try #require(model.fileSweepTask)
-        model.refreshIfChangedExternally()
+        model.reloadFileDamage()
 
         // `Task` is a value type, but a `Hashable` one whose identity is the
         // underlying job — so `==` here means "the same walk".

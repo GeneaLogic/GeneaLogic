@@ -7,19 +7,16 @@ extension ArchiveModel {
     // MARK: - Trash (recoverable deletes)
 
     /// Re-reads the archive's `.trash/`: `trashCount` always, and the listings too when
-    /// `listing` (by default, while the Trash shows), whose own count then stands in for
-    /// the cheap one, so the badge and the list can't disagree where both are on screen.
-    /// The Trash's view asks for the listings as it appears, before its first frame:
-    /// `activeTab` follows the area a render later, which showed the last listing for a
-    /// moment (86's `/code-review`).
-    func reloadTrash(listing: Bool? = nil) {
+    /// the Trash shows, whose own count then stands in for the cheap one, so the badge and
+    /// the list can't disagree where both are on screen.
+    func reloadTrash() {
         guard let archive else {
             trashCount = 0
             trashEntryCount = 0
             return
         }
         trashEntryCount = archive.trashedItemCount()
-        guard listing ?? (activeTab == .trash) else {
+        guard activeTab == .trash else {
             trashCount = trashEntryCount
             return
         }
@@ -30,7 +27,19 @@ extension ArchiveModel {
         trashCount = artifacts.count + files.count
     }
 
-    /// Reloads the trash if another process changed it (the window's poll, each tick).
+    /// Lists the Trash as its view appears, before its first frame: the one thing that asks
+    /// on the way in (slice 95).
+    ///
+    /// **It sets `activeTab` itself.** The window's mirror follows a render later, and a
+    /// write landing in between would reload only the count, leaving the rows and the badge
+    /// to disagree for as long as the Trash stayed open (`/code-review`).
+    func trashAppeared() {
+        activeTab = .trash
+        reloadTrash()
+    }
+
+    /// Reloads the trash if another process changed it (the window's poll, each tick, which
+    /// reads `entryCount` off the main actor).
     ///
     /// **The poll's token can't see a trash purge** (86's `/code-review`): `genea trash
     /// empty` deletes files and commits nothing to the index, so `data_version` stays put
@@ -41,8 +50,8 @@ extension ArchiveModel {
     ///
     /// Against the last cheap count, not `trashCount`: on the Trash that is the listings',
     /// which skip a damaged entry, so it would differ on every tick and re-read them all.
-    func reloadTrashIfChangedExternally() {
-        guard let archive, archive.trashedItemCount() != trashEntryCount else { return }
+    func reloadTrashIfChanged(from entryCount: Int) {
+        guard entryCount != trashEntryCount else { return }
         reloadTrash()
     }
 

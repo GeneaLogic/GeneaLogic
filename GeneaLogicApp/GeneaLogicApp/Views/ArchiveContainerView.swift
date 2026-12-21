@@ -152,7 +152,7 @@ struct ArchiveContainerView: View {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: model.nextExternalChangePollDelay)
                     guard !Task.isCancelled else { break }
-                    model.refreshIfChangedExternally()
+                    await model.refreshIfChangedExternally()
                 }
             }
             // Open Archive… on this archive only focuses this window: when it brings the

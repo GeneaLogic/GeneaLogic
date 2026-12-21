@@ -1,5 +1,6 @@
 import Foundation
 import GeneaLogicModel
+import Synchronization
 import Testing
 
 @testable import GeneaLogicApp
@@ -184,6 +185,81 @@ import Testing
             let message = try #require(model.actionError)
             #expect(message.localizedCaseInsensitiveContains("another"), "got: \(message)")
         }
+    }
+
+    /// Slice 95: the once-a-second check waits for this window's own write off the main
+    /// actor, and finds what another process did as soon as the lock is free.
+    ///
+    /// The work holds the engine's in-process lock and not the archive's `flock`, so the
+    /// other handle can commit while it is held. It lets go by itself after a while: a
+    /// check that waits on the main actor then fails the test rather than hanging it.
+    @Test func theCheckWaitsForAWriteOffTheMainActor() async throws {
+        let (model, root) = try AppTestSupport.makeModel(undo: false)
+        defer { AppTestSupport.remove(root) }
+        let other = try await Self.trashOne(in: model, root: root)
+
+        let held = DispatchSemaphore(value: 0)
+        let mayRelease = DispatchSemaphore(value: 0)
+        let gaveUp = Mutex(false)
+        model.mutate(
+            unopened: "",
+            work: { archive in
+                archive.withIndex { _ in
+                    held.signal()
+                    if mayRelease.wait(timeout: .now() + 5) == .timedOut {
+                        gaveUp.withLock { $0 = true }
+                    }
+                }
+            }, commit: { _ in })
+        await AppTestSupport.wait(for: held)
+
+        try other.emptyTrash()
+        _ = try other.addPerson(PersonDraft(given: "Rose", surname: "Hanner"))
+        let check = Task { await model.refreshIfChangedExternally() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!gaveUp.withLock { $0 }, "the check held the main actor")
+
+        mayRelease.signal()
+        await check.value
+        #expect(model.trashCount == 0)
+        #expect(model.persons.count == 1)
+        await model.settle()
+    }
+
+    /// Slice 95's `/code-review`: a long import is one mutation that frees the lock between
+    /// files, and another process's changes appear while it is still going.
+    @Test func anotherProcesssChangeAppearsDuringALongMutation() async throws {
+        let (model, root) = try AppTestSupport.makeModel(undo: false)
+        defer { AppTestSupport.remove(root) }
+        let other = try await Self.trashOne(in: model, root: root)
+
+        let mayFinish = DispatchSemaphore(value: 0)
+        model.mutate(
+            unopened: "",
+            work: { _ in _ = mayFinish.wait(timeout: .now() + 30) }, commit: { _ in })
+        try other.emptyTrash()
+        _ = try other.addPerson(PersonDraft(given: "Rose", surname: "Hanner"))
+        await model.refreshIfChangedExternally()
+        #expect(model.hasMutationsInFlight)
+        #expect(model.trashCount == 0)
+        #expect(model.persons.count == 1)
+
+        mayFinish.signal()
+        await model.settle()
+    }
+
+    /// Another process's handle on the archive, which has put one artifact in the Trash,
+    /// with the model caught up.
+    private static func trashOne(in model: ArchiveModel, root: URL) async throws -> Archive {
+        let other = try Archive.open(at: root)
+        let trashed = try other.addArtifact(
+            ArtifactDraft(title: "In the Trash", mediaType: .image))
+        try other.removeArtifact(trashed.uid)
+        await model.refreshIfChangedExternally()
+        await model.reconcileSettled()
+        try #require(model.trashCount == 1)
+        try #require(model.persons.isEmpty)
+        return other
     }
 
     /// Waits until the engine reports a write parked on the competitor's lock.

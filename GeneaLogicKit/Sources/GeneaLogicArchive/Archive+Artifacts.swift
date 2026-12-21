@@ -251,7 +251,7 @@ extension Archive {
     /// a Trash UI lists. Reads only the `deletion.json` sidecars (title is
     /// denormalized there), so it doesn't decode each payload.
     public func trashedArtifacts() -> [TrashedArtifact] {
-        withReadState { _, _ in
+        withIndex { _ in
             TrashStore.entries(in: rootURL).compactMap { uid, entry in
                 guard entry.kind == .artifact, let info = entry.artifact else { return nil }
                 return TrashedArtifact(
@@ -265,8 +265,11 @@ extension Archive {
     /// How many items the trash holds — `trashedArtifacts()` and `trashedFiles()`
     /// together — without reading any entry's record (slice 86): what a count beside the
     /// trash shows, asked far more often than the trash is opened.
+    ///
+    /// Like every trash read, it takes the lock through `withIndex`, not `withReadState`
+    /// (slice 95): `.trash/` isn't in the manifest, and the app asks this once a second.
     public func trashedItemCount() -> Int {
-        withReadState { _, _ in TrashStore.entryCount(in: rootURL) }
+        withIndex { _ in TrashStore.entryCount(in: rootURL) }
     }
 
     /// Permanently deletes one trashed artifact — irreversible (the bytes leave the

@@ -1,7 +1,8 @@
 import Foundation
-import GeneaLogicArchive
 import GeneaLogicModel
 import Testing
+
+@testable import GeneaLogicArchive
 
 /// The §4.2.1 file-naming invariant (package-assigned, collision-free `path`;
 /// `originalName` preserved; case/Unicode-fold collision detection; reserved-name
@@ -450,6 +451,27 @@ import Testing
         #expect(archive.trashedItemCount() == 1 && agrees())
         try archive.emptyTrash()
         #expect(archive.trashedItemCount() == 0 && agrees())
+    }
+
+    /// Slice 95: no trash read refreshes the manifest, which none of them uses. The app
+    /// counts the trash once a second, so each one decoded the whole file.
+    @Test func trashReadsLeaveTheManifestAlone() throws {
+        let root = TestSupport.makeTempDirectory()
+        let archive = try Archive.create(at: root)
+        let gone = try archive.addArtifact(.sample(title: "Goes"))
+        _ = try archive.removeArtifact(gone.uid)
+        let before = archive.cachedManifestFileCount
+
+        // Another writer moves the manifest on, so a refresh would show.
+        _ = try Archive.open(at: root).addArtifact(.sample(title: "From elsewhere"))
+        #expect(archive.trashedItemCount() == 1)
+        #expect(archive.trashedArtifacts().map(\.uid) == [gone.uid])
+        #expect(archive.trashedFiles().isEmpty)
+        #expect(archive.trashedFileContents(ofArtifact: gone.uid).isEmpty)
+        #expect(archive.trashedFileContent(FileID(gone.uid.raw)) == nil)
+        #expect(archive.cachedManifestFileCount == before)
+
+        archive.withReadState { manifest, _ in #expect(manifest.files.count > before) }
     }
 
     /// Slice 87: a trashed artifact's files and a trashed file can be read where they lie

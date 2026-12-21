@@ -316,7 +316,7 @@ extension Archive {
     /// only the fallback, so a rename after the detach shows here and nothing on disk
     /// changes. One index lookup per owning artifact, not per file.
     public func trashedFiles() -> [TrashedFile] {
-        withReadState { _, index in
+        withIndex { index in
             let entries = TrashStore.entries(in: rootURL)
             var trashedTitles: [ArtifactID: String] = [:]
             for (_, entry) in entries where entry.kind == .artifact {

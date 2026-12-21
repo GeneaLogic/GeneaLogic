@@ -59,7 +59,8 @@ import Testing
         #expect(model.trashCount == 0)
     }
 
-    /// The listings are read while the Trash shows, and on the way in.
+    /// The listings are read as the Trash's view appears, and while it shows. Entering
+    /// the area alone reads nothing, so the way in lists once (slice 95).
     @Test func theTrashListsWhatItHolds() async throws {
         let (model, root) = try AppTestSupport.makeModel()
         defer { AppTestSupport.remove(root) }
@@ -68,6 +69,8 @@ import Testing
         await model.act { model.deleteArtifact(first) }
         await model.act { model.detachFile(file, from: second) }
         model.activeTab = .trash
+        #expect(model.trashedArtifacts.isEmpty && model.trashedFiles.isEmpty)
+        model.trashAppeared()
         #expect(model.trashedArtifacts.map(\.uid) == [first])
         #expect(model.trashedFiles.map(\.uid) == [file])
 
@@ -135,21 +138,25 @@ import Testing
         #expect(model.trashCount == 1)
 
         try Archive.open(at: root).emptyTrash()
-        model.refreshIfChangedExternally()
+        await model.refreshIfChangedExternally()
         #expect(model.trashCount == 0)
         #expect(model.trashedArtifacts.isEmpty || area != .trash)
     }
 
-    /// The Trash's view asks for the listings as it appears, before `activeTab` follows.
-    @Test func theListingsCanBeReadOnTheWayIn() async throws {
+    /// The Trash's view lists as it appears, before the window's `activeTab` follows, and a
+    /// write landing in between reaches the rows as well as the badge (95's `/code-review`).
+    @Test func aWriteLandingAsTheTrashOpensIsListed() async throws {
         let (model, root) = try AppTestSupport.makeModel()
         defer { AppTestSupport.remove(root) }
-        let (first, _, _) = try await makeTwo(in: model, root: root)
+        let (first, second, _) = try await makeTwo(in: model, root: root)
         await model.act { model.deleteArtifact(first) }
         #expect(model.trashedArtifacts.isEmpty)
 
-        model.reloadTrash(listing: true)
+        model.trashAppeared()
         #expect(model.trashedArtifacts.map(\.uid) == [first])
+        await model.act { model.deleteArtifact(second) }
+        #expect(Set(model.trashedArtifacts.map(\.uid)) == [first, second])
+        #expect(model.trashCount == 2)
     }
 
     /// A deleted person is undone only in this session (#11), so it still asks.

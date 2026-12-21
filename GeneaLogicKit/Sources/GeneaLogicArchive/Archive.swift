@@ -1784,7 +1784,8 @@ public final class Archive: @unchecked Sendable {
 
     /// Read-only access to manifest + index together, under the process-local
     /// lock **only** — no archive lock, per `ArchiveLock`'s reader policy. Used
-    /// by `verifyIntegrity()` and the trash listings, which read but write nothing.
+    /// by the integrity and repair reads, which write nothing. **A read that doesn't use
+    /// the manifest takes `withIndex` instead** (slice 95): this decodes the whole file.
     ///
     /// **It hands out a `Manifest` value and an `ArchiveIndex` reference, and
     /// those are not the same promise.** The manifest is a copy, so it is a true
@@ -1820,6 +1821,14 @@ public final class Archive: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return try body(index)
+    }
+
+    /// How many files the manifest held in memory lists, without refreshing it. **A test
+    /// seam:** it is how a test tells that a read left the manifest alone (slice 95).
+    var cachedManifestFileCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return manifest.files.count
     }
 
     /// Refreshes `manifest` from disk. Best-effort on purpose: if the file is
