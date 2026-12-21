@@ -32,11 +32,16 @@ import Glibc
 /// `lock`. A writer coming back queues behind whoever is waiting.
 ///
 /// - **`next` grants nothing.** `lock` is still the only permission to write, so
-///   `next` can fail or be ignored (by an older build) and cost only fairness.
+///   `next` can fail to open, be deleted, or be ignored (by an older build) and
+///   cost only fairness.
 /// - **It can't deadlock:** nobody holding `lock` ever waits for `next`.
 /// - **A suspended waiter loses its turn.** The kernel frees `next` when a process
 ///   dies, but not when it is stopped (⌃Z), and that would shut every writer out
-///   of an archive nobody is writing. See `waitForTurn`.
+///   of an archive nobody is writing. So a writer that finds `lock` free look after
+///   look goes ahead, and deletes `next`: the stopped process keeps a file nobody
+///   else opens, and everyone lines up on a new one. Leaving it in place would cost
+///   every later write the same delay, and bring the starvation back among those
+///   passing it over (96's `/code-review`).
 ///
 /// **Readers do not take this lock (fork e).** SQLite already gives
 /// committed-read consistency across processes, and a shared lock on every
@@ -88,12 +93,9 @@ final class ArchiveLock {
 
     private let descriptor: Int32
 
-    /// `.index/next`, open for as long as `descriptor` is.
-    private let nextDescriptor: Int32
-
     /// How many looks in a row must find the archive free, while someone else is
     /// next in line, before a writer goes ahead of them: about 250 ms at
-    /// `Backoff`'s pace. A live waiter looks every 10 ms and would have taken it.
+    /// `acquire`'s pace. A live waiter looks every 10 ms and would have taken it.
     ///
     /// Looks rather than elapsed time, so a stretch in which this whole process
     /// wasn't scheduled counts once.
@@ -120,29 +122,16 @@ final class ArchiveLock {
     init(at url: URL, archiveRoot: URL) throws {
         self.url = url
         self.archiveRoot = archiveRoot
-        let lock = try Self.openLockfile(at: url)
-        do {
-            nextDescriptor = try Self.openLockfile(
-                at: ArchiveLayout.nextWriterURL(in: archiveRoot))
-        } catch {
-            close(lock)
-            throw error
-        }
-        descriptor = lock
-    }
-
-    private static func openLockfile(at url: URL) throws -> Int32 {
         let fd = url.path.withCString { open($0, O_RDWR | O_CREAT, 0o644) }
         guard fd >= 0 else {
             throw ArchiveError.lockUnavailable(
                 url, underlying: String(cString: strerror(errno)))
         }
-        return fd
+        self.descriptor = fd
     }
 
     deinit {
         close(descriptor)
-        close(nextDescriptor)
     }
 
     /// Runs `body` holding the exclusive archive lock, releasing it on every path.
@@ -177,58 +166,99 @@ final class ArchiveLock {
 
     /// Polling rather than a blocking `flock(LOCK_EX)`: a blocking call has no
     /// portable timeout (interrupting it needs a signal), and fork (d) requires
-    /// giving up rather than hanging. Uncontended acquisition costs three
+    /// giving up rather than hanging. Uncontended acquisition costs a few
     /// non-blocking syscalls — the poll only happens when there is a competitor.
     private func acquire(waitingUpTo limit: TimeInterval) throws {
-        let deadline = Date().addingTimeInterval(limit)
+        // Not wall-clock time: an import must not give up because the Mac slept.
+        let deadline = SuspendingClock.now + .seconds(limit)
         // Counted only once we have actually failed an attempt, and released on
         // every exit — acquired *or* thrown. An uncontended acquisition never
         // touches it, so `isContended` means what it says.
         var counted = false
         defer { if counted { waiting.withLock { $0 -= 1 } } }
-        func noteWaiting() {
-            guard !counted else { return }
-            waiting.withLock { $0 += 1 }
-            counted = true
-        }
 
-        if try waitForTurn(until: deadline, noteWaiting: noteWaiting) {
-            defer { _ = flock(nextDescriptor, LOCK_UN) }
-            var backoff = Backoff()
-            while try !tryLock(descriptor) {
-                noteWaiting()
-                try backoff.pause(until: deadline, orThrow: busy)
-            }
-        }
-        recordHolder()
-    }
-
-    /// Waits to be next in line. Returns `true` holding `next`, with `lock` still
-    /// to wait for; or `false` holding `lock` itself, having gone ahead of a waiter
-    /// that isn't taking its turn.
-    ///
-    /// **"Isn't taking its turn" is read off `lock`, not off how long we waited.**
-    /// A plain limit on waiting for `next` was prototyped and brings the starvation
-    /// back: when writes are long, waiters pass the limit while the line is moving.
-    private func waitForTurn(until deadline: Date, noteWaiting: () -> Void) throws -> Bool {
-        var backoff = Backoff()
+        var place = PlaceInLine.behindSomeone
+        defer { place.leave() }
         var freeLooks = 0
-        while try !tryLock(nextDescriptor) {
-            noteWaiting()
-            if try tryLock(descriptor) {
+        // Capped low so whoever is next takes a freed lock promptly: until they do,
+        // nobody is writing. 10ms costs nothing measurable in syscalls.
+        var delayMicroseconds: UInt32 = 2_000
+
+        while true {
+            place.update(at: nextURL)
+            if try tryLock() {
+                if place.mayWrite { break }
                 freeLooks += 1
-                if freeLooks >= Self.freeLooksBeforeSkipping { return false }
+                if freeLooks >= Self.freeLooksBeforeSkipping {
+                    // Under `lock`, so only one writer at a time does this.
+                    unlink(nextURL.path)
+                    break
+                }
                 release()
             } else {
                 freeLooks = 0
             }
-            try backoff.pause(until: deadline, orThrow: busy)
+            if !counted {
+                waiting.withLock { $0 += 1 }
+                counted = true
+            }
+            guard SuspendingClock.now < deadline else {
+                throw ArchiveError.archiveBusy(archiveRoot, holderPID: holderPID())
+            }
+            usleep(delayMicroseconds)
+            delayMicroseconds = min(delayMicroseconds * 2, 10_000)
         }
-        return true
+        recordHolder()
     }
 
-    /// One non-blocking attempt; `false` means someone else has it.
-    private func tryLock(_ descriptor: Int32) throws -> Bool {
+    /// A writer's place in the line for `lock`, held as an `flock` on `.index/next`.
+    ///
+    /// The file is opened for each wait rather than once, because it can be deleted
+    /// under us (see the type's doc comment): the path always names the current line.
+    private enum PlaceInLine {
+        case behindSomeone
+        case next(Int32)
+        /// `next` can't be opened or locked, so there is no line to wait in.
+        case noLine
+
+        var mayWrite: Bool {
+            if case .behindSomeone = self { false } else { true }
+        }
+
+        /// Tries to become next, or goes back in line if we were passed over: our
+        /// file was deleted, and the others are waiting on a new one.
+        mutating func update(at url: URL) {
+            if case .next(let descriptor) = self {
+                var status = stat()
+                guard fstat(descriptor, &status) == 0, status.st_nlink == 0 else { return }
+                leave()
+            }
+            guard case .behindSomeone = self else { return }
+            let descriptor = url.path.withCString { open($0, O_RDWR | O_CREAT, 0o644) }
+            guard descriptor >= 0 else {
+                self = .noLine
+                return
+            }
+            if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
+                self = .next(descriptor)
+                return
+            }
+            let code = errno
+            close(descriptor)
+            if code != EWOULDBLOCK && code != EINTR { self = .noLine }
+        }
+
+        /// Closing the descriptor is what frees the lock.
+        mutating func leave() {
+            if case .next(let descriptor) = self { close(descriptor) }
+            self = .behindSomeone
+        }
+    }
+
+    private var nextURL: URL { ArchiveLayout.nextWriterURL(in: archiveRoot) }
+
+    /// One non-blocking attempt at `lock`; `false` means someone else has it.
+    private func tryLock() throws -> Bool {
         if flock(descriptor, LOCK_EX | LOCK_NB) == 0 { return true }
         let code = errno
         guard code == EWOULDBLOCK || code == EINTR else {
@@ -236,23 +266,6 @@ final class ArchiveLock {
                 url, underlying: String(cString: strerror(code)))
         }
         return false
-    }
-
-    private func busy() -> ArchiveError {
-        .archiveBusy(archiveRoot, holderPID: holderPID())
-    }
-
-    /// The pause between looks. Capped low so whoever is next takes a freed
-    /// lock promptly: until they do, nobody is writing. 10ms costs nothing
-    /// measurable in syscalls.
-    private struct Backoff {
-        private var microseconds: UInt32 = 2_000
-
-        mutating func pause(until deadline: Date, orThrow error: () -> ArchiveError) throws {
-            guard Date() < deadline else { throw error() }
-            usleep(microseconds)
-            microseconds = min(microseconds * 2, 10_000)
-        }
     }
 
     private func release() {

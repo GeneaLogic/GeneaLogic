@@ -1350,7 +1350,7 @@ The model deliberately leaves doors open so these don't require retrofits:
    `lock`; one coming back queues behind it. `next` only orders writers: `lock` is
    still the only permission to write. A waiter that stops taking its turn (suspended,
    so the kernel doesn't free its `next`) is passed over once `lock` has been free for
-   about 250 ms. A call can ask to wait longer than 5s (`waitingUpTo:`), as the app's
+   about 250 ms, and `next` is deleted, so the others line up on a new file. A call can ask to wait longer than 5s (`waitingUpTo:`), as the app's
    imports do.
 
    **Readers deliberately take no lock**, so the pre-existing read coherence

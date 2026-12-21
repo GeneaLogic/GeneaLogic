@@ -22,13 +22,17 @@ import Glibc
     ///
     /// The order is forced — the loop's writer comes back only once the waiter is
     /// known to be next in line — so this can't be marginal the way 52's deleted
-    /// test was.
-    @Test func aWriterComingStraightBackGoesAfterTheOneWaiting() throws {
+    /// test was. It holds with a stopped process still in the line too, once it has
+    /// been passed over (`/code-review`).
+    @Test(arguments: [false, true])
+    func aWriterComingStraightBackGoesAfterTheOneWaiting(behindAStuckOne: Bool) throws {
         let root = TestSupport.makeTempDirectory()
         let archive = try Archive.create(at: root)
         archive.lockTimeout = 60
         let looping = try ArchiveLock(at: ArchiveLayout.lockURL(in: root), archiveRoot: root)
         looping.timeout = 60
+        let stuck = try RawLock(ArchiveLayout.nextWriterURL(in: root))
+        if behindAStuckOne { #expect(stuck.take()) }
         let finished = DispatchSemaphore(value: 0)
 
         try looping.withLock {
@@ -43,6 +47,7 @@ import Glibc
             #expect(archive.artifacts().map(\.title) == ["Waiting"])
         }
         finished.wait()
+        stuck.free()
     }
 
     /// A waiter stopped with ⌃Z keeps `next`, and nobody is writing.
@@ -60,6 +65,51 @@ import Glibc
         #expect(archive.artifacts().count == 1)
         #expect(cost > .milliseconds(200), "went ahead after only \(cost)")
         #expect(cost < .seconds(30), "waited \(cost), as if the line were moving")
+        // And only once: the line it is still holding is no longer the line.
+        #expect(try !RawLock(ArchiveLayout.nextWriterURL(in: root)).isHeldElsewhere)
+        stuck.free()
+    }
+
+    /// The one passed over may be only slow, not stopped. It gets back in line
+    /// rather than waiting on a file nobody else looks at.
+    @Test func aWriterThatWasPassedOverGetsBackInLine() throws {
+        let root = TestSupport.makeTempDirectory()
+        let archive = try Archive.create(at: root)
+        archive.lockTimeout = 60
+        let nextURL = ArchiveLayout.nextWriterURL(in: root)
+        let writing = try RawLock(ArchiveLayout.lockURL(in: root))
+        #expect(writing.take())
+        let finished = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            _ = try? archive.addArtifact(.sample(title: "Passed over"))
+            finished.signal()
+        }
+        let first = try RawLock(nextURL)
+        try waitUntil { first.isHeldElsewhere }
+
+        try FileManager.default.removeItem(at: nextURL)
+        let second = try RawLock(nextURL)
+        try waitUntil { second.isHeldElsewhere }
+
+        writing.free()
+        finished.wait()
+        #expect(archive.artifacts().count == 1)
+    }
+
+    /// `next` only orders writers, so an unusable one can't lock anyone out: say,
+    /// one created by `sudo genea`.
+    @Test func anUnusableNextFileStopsNobody() throws {
+        let root = TestSupport.makeTempDirectory()
+        _ = try Archive.create(at: root)
+        let nextURL = ArchiveLayout.nextWriterURL(in: root)
+        try? FileManager.default.removeItem(at: nextURL)
+        // A directory: refused whoever runs the tests, where a file's mode isn't
+        // for root (the Linux container).
+        try FileManager.default.createDirectory(at: nextURL, withIntermediateDirectories: false)
+
+        let archive = try Archive.open(at: root)
+        try archive.addArtifact(.sample(title: "No line"))
+        #expect(archive.artifacts().count == 1)
     }
 
     /// The other half of that rule: while someone is writing, the line is moving,

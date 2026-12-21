@@ -4736,6 +4736,10 @@ been two slices.
   passed over once `lock` has been found free on 28 looks in a row (about 250 ms). **A plain
   time limit on waiting for `next` is wrong:** prototyped, it starved waiters again whenever
   writes were long. Looks and not a clock, so a stalled process doesn't skip on waking.
+  Whoever passes it over deletes `next` (`/code-review`): left in place, it cost every later
+  write 250 ms and starved a second waiter behind an import. Also from the review: an
+  unusable `next` means no line, not no archive, and the limit is `SuspendingClock`'s, so a
+  Mac that sleeps mid-wait doesn't end an import.
   **Fairness has a cost for the import:** something slow can now get in halfway, so its
   files wait 60 s (`waitingUpTo:`, `ArchiveModel.batchWait`), the first to run out ends the
   batch, and the alert counts what was left out. **Test gotcha:** 52 deleted a flaky

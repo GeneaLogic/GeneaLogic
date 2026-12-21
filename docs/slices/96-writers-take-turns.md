@@ -25,7 +25,9 @@ loop of writes does this (52 measured it and left it until a real workload hit i
    `next` when a process dies, but not when it is suspended. Press ⌃Z on a waiting `genea`
    and every other writer would time out, though nobody is writing. So a writer waiting for
    `next` also looks at `lock`, and goes ahead once `lock` has been free for 250 ms: a live
-   waiter would have taken it within 10. *Not:* a plain 250 ms limit on waiting for `next`,
+   waiter would have taken it within 10. It also deletes `next`, so the others line up on a
+   new file and the stuck process costs that delay once, not at every write *(added after
+   `/code-review`)*. *Not:* a plain 250 ms limit on waiting for `next`,
    which brings the starvation back when writes are long.
 3. **An import waits up to 60 s for each file, then stops** *(agreed)*. Turns let other
    processes in during an import, and one that then holds the archive for more than 5 s (a
