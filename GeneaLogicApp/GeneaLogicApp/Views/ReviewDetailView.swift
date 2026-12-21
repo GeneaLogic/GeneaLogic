@@ -254,9 +254,10 @@ private struct CandidateCard: View {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("\(candidate.confidence)")
                         .font(.title3.monospacedDigit())
+                    // Primary, not secondary: on the card's fill, secondary failed the
+                    // audit's contrast check in Dark mode (slice 94's hand-off).
                     Text("confidence")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
                 }
                 .help("A roll-up for ordering the queue. The dimensions below are the evidence.")
                 // One element (slice 89b): VoiceOver read "72", then "confidence".
