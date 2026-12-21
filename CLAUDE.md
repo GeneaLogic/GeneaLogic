@@ -175,16 +175,14 @@ skill, which wraps this.
   before building it, rather than quietly widening the slice. Finish the whole
   slice; stop at its edge. (See ROADMAP § *How a slice is specified* — the spec is
   agreed **before** implementation starts, not discovered during it.)
-- **`/code-review` is the user's to run, not Claude's.** It is
-  `disable-model-invocation`: Claude cannot invoke it, allow-listing `Skill(code-review)`
-  does not change that (the flag sits upstream of permissions), and the workflow must not
-  be reimplemented by hand instead. **Claude's job is to say when it's worth running** —
-  typically once a slice is built and green, in the same breath as handing off for the
-  hand-test — and then stop.
-- **When the user does run it:** it runs inline at the current effort level. Spawn
-  subagents only when asked, and never to double-check work that is already covered by
-  tests. Ask a review for **everything it finds** and filter afterward — telling a
-  reviewer to be conservative or high-severity-only just makes it report less.
+- **Claude runs `/code-review` once a slice is built and green,** before the hand-off:
+  `/code-review high main...HEAD`. Give both: with no level it reuses the last one the user
+  typed, and with no target it can skip commits already pushed. Never `ultra`, which is the
+  user's to start and is billed.
+- **Then address the findings without being asked:** fix what holds up, and say which you
+  disagree with and why. **Ask first if a fix would change something agreed in the spec.**
+  Review a second time only if the fixes changed the design. The hand-off lists the findings
+  and what was done about each; the hand-test and the merge stay the user's.
 - **Verification is the test suite, CI, and the user's hand-test** — not extra
   self-checking passes. `swift test` on both platforms, `SchemaSpecTests` for spec
   drift, then hand off (see *Conventions* for where that sits in the branch/merge
