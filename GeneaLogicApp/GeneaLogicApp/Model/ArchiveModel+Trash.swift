@@ -9,9 +9,9 @@ extension ArchiveModel {
     /// Re-reads the archive's `.trash/`: `trashCount` always, and the listings too when
     /// `listing` (by default, while the Trash shows), whose own count then stands in for
     /// the cheap one, so the badge and the list can't disagree where both are on screen.
-    /// The Trash's view asks for the listings as it appears, before its first frame:
-    /// `activeTab` follows the area a render later, which showed the last listing for a
-    /// moment (86's `/code-review`).
+    /// The Trash's view asks for the listings as it appears, before its first frame, and
+    /// is the only thing that asks on the way in (slice 95): `activeTab` follows the area a
+    /// render later, which showed the last listing for a moment (86's `/code-review`).
     func reloadTrash(listing: Bool? = nil) {
         guard let archive else {
             trashCount = 0

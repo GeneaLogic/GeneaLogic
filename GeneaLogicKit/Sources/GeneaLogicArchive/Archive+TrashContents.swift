@@ -13,7 +13,7 @@ extension Archive {
     /// through them. Empty when `uid` isn't a trashed artifact, or its payload record
     /// can't be read.
     public func trashedFileContents(ofArtifact uid: ArtifactID) -> [TrashedFileContent] {
-        withReadState { _, _ in
+        withIndex { _ in
             guard TrashStore.entry(uid: uid.raw, in: rootURL)?.kind == .artifact else {
                 return []
             }
@@ -35,7 +35,7 @@ extension Archive {
     /// record-only (its bytes were already gone when it was detached). Read-only, as
     /// `trashedFileContents(ofArtifact:)`'s are.
     public func trashedFileContent(_ uid: FileID) -> TrashedFileContent? {
-        withReadState { _, _ in
+        withIndex { _ in
             guard let entry = TrashStore.entry(uid: uid.raw, in: rootURL),
                 entry.kind == .file, let info = entry.file
             else { return nil }

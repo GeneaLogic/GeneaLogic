@@ -4713,6 +4713,17 @@ been two slices.
   Debug: about 1.17 s → 45 ms, of which 7 ms is the answer landing. **Audit gotcha** (in
   Dark mode, older than 94): the contrast check fails wrapped text it measures at 12:1.
 
+- **95 — The poll stays off the write lock** (engine + app; no format change; #115).
+  **The invariant:** the window's once-a-second check makes no read that waits for this
+  window's own work. While a mutation or the poll's own reconcile runs, it skips the trash
+  count and the change token, since both take `Archive`'s lock on the main thread and a
+  write holds that lock while it works. Nothing is missed: both compare against what the
+  window last saw, so the next check finds what another process did. **The issue's own fix
+  wasn't enough:** a cheaper trash count still left `externalChangeToken()` waiting, 425 ms
+  during a 1 GB attach. **Also:** the trash reads take `withIndex`, not `withReadState`,
+  which decodes `manifest.json` for readers that need it (2.4 ms a count at 1,000
+  artifacts, of which the listing is 0.06). `TrashView.onAppear` is the one thing that lists the Trash on the way in.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

@@ -157,7 +157,7 @@ enum AppTestSupport {
     /// `DispatchSemaphore.wait()` is unavailable from an async context — it blocks a
     /// cooperative-pool thread, which Swift 6 makes an error rather than a warning. The
     /// block moves to a global queue; the async side suspends instead of occupying one.
-    private static func wait(for semaphore: DispatchSemaphore) async {
+    static func wait(for semaphore: DispatchSemaphore) async {
         await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
                 semaphore.wait()

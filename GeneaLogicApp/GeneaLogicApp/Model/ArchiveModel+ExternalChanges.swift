@@ -47,6 +47,12 @@ extension ArchiveModel {
         // transient; the cost is one `stat` per manifest entry per second, on an
         // archive that is by definition busy receiving one.
         if deliveryInFlightSince != nil || fileSweepCoalesced { reloadFileDamage() }
+        // **Not while this window is writing** (slice 95). Both reads below take the
+        // archive's lock on the main thread, and a write holds it while it works: a
+        // read during a 1 GB attach waited 425 ms. A reconcile counts, since its index
+        // rebuild holds the lock too. Nothing is missed: both compare against what the window last
+        // saw, so the next tick finds whatever another process did meanwhile.
+        guard !hasMutationsInFlight, reconcileTask == nil else { return }
         reloadTrashIfChangedExternally()
         guard let token = archive.externalChangeToken() else { return }
         defer { lastExternalChangeToken = token }

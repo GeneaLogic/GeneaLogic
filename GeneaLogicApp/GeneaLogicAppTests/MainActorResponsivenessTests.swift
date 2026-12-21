@@ -1,5 +1,6 @@
 import Foundation
 import GeneaLogicModel
+import Synchronization
 import Testing
 
 @testable import GeneaLogicApp
@@ -184,6 +185,66 @@ import Testing
             let message = try #require(model.actionError)
             #expect(message.localizedCaseInsensitiveContains("another"), "got: \(message)")
         }
+    }
+
+    /// What holds the archive's lock in the test below.
+    enum LockHolder: CaseIterable { case write, reconcile }
+
+    /// Slice 95: the once-a-second check doesn't wait behind this window's own write, nor
+    /// behind the poll's reconcile, and what another process did meanwhile appears at the
+    /// next check.
+    ///
+    /// The work holds the engine's in-process lock and not the archive's `flock`, so the
+    /// other handle can commit while it is held. It lets go by itself after a while: a
+    /// check that waits then fails the test rather than hanging it.
+    @Test(arguments: LockHolder.allCases)
+    func theCheckDoesntWaitForThisWindowsWrite(_ holder: LockHolder) async throws {
+        let (model, root) = try AppTestSupport.makeModel(undo: false)
+        defer { AppTestSupport.remove(root) }
+        let other = try Archive.open(at: root)
+        let trashed = try other.addArtifact(
+            ArtifactDraft(title: "In the Trash", mediaType: .image))
+        try other.removeArtifact(trashed.uid)
+        model.refreshIfChangedExternally()
+        await model.reconcileSettled()
+        try #require(model.trashCount == 1)
+        try #require(model.persons.isEmpty)
+
+        let held = DispatchSemaphore(value: 0)
+        let mayRelease = DispatchSemaphore(value: 0)
+        let gaveUp = Mutex(false)
+        let work: @Sendable (Archive) -> Void = { archive in
+            archive.withIndex { _ in
+                held.signal()
+                if mayRelease.wait(timeout: .now() + 5) == .timedOut {
+                    gaveUp.withLock { $0 = true }
+                }
+            }
+        }
+        let archive = try #require(model.archive)
+        switch holder {
+        case .write:
+            model.mutate(unopened: "", work: work, commit: { _ in })
+        case .reconcile:
+            model.reconcileTask = Task {
+                await Task.detached { work(archive) }.value
+                model.reconcileTask = nil
+            }
+        }
+        await AppTestSupport.wait(for: held)
+
+        try other.emptyTrash()
+        _ = try other.addPerson(PersonDraft(given: "Rose", surname: "Hanner"))
+        model.refreshIfChangedExternally()
+        #expect(!gaveUp.withLock { $0 }, "the check waited for the lock")
+        #expect(model.trashCount == 1 && model.persons.isEmpty, "nothing read meanwhile")
+
+        mayRelease.signal()
+        await model.writesSettled()
+        await model.reconcileSettled()
+        model.refreshIfChangedExternally()
+        #expect(model.trashCount == 0)
+        #expect(model.persons.count == 1)
     }
 
     /// Waits until the engine reports a write parked on the competitor's lock.

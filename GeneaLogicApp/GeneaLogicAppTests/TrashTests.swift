@@ -59,7 +59,8 @@ import Testing
         #expect(model.trashCount == 0)
     }
 
-    /// The listings are read while the Trash shows, and on the way in.
+    /// The listings are read as the Trash's view appears, and while it shows. Entering
+    /// the area alone reads nothing, so the way in lists once (slice 95).
     @Test func theTrashListsWhatItHolds() async throws {
         let (model, root) = try AppTestSupport.makeModel()
         defer { AppTestSupport.remove(root) }
@@ -68,6 +69,8 @@ import Testing
         await model.act { model.deleteArtifact(first) }
         await model.act { model.detachFile(file, from: second) }
         model.activeTab = .trash
+        #expect(model.trashedArtifacts.isEmpty && model.trashedFiles.isEmpty)
+        model.reloadTrash(listing: true)
         #expect(model.trashedArtifacts.map(\.uid) == [first])
         #expect(model.trashedFiles.map(\.uid) == [file])
 

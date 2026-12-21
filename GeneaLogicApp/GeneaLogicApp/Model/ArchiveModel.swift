@@ -122,7 +122,7 @@ final class ArchiveModel {
     var trashCount = 0
 
     /// The archive's trashed artifacts and files, most recently deleted first: what the
-    /// Trash area lists. **Read only while the Trash shows**, and on the way in: the full
+    /// Trash area lists. **Read only while the Trash shows**, and as its view appears: the full
     /// listing reads every entry's `deletion.json`, about 60 ms per thousand entries
     /// (measured, release), which is too much to add to every mutation. Elsewhere they
     /// are left as they were, and the count comes from one directory listing.
@@ -379,10 +379,7 @@ final class ArchiveModel {
     /// The active window tab, mirrored from the window's stored state. Commands
     /// that belong to a tab gate on it (`CommandContext.canPerform`), so they don't act
     /// on a stale selection while another tab is showing.
-    var activeTab: ArchiveTab = .artifacts {
-        // The Trash's listings are read only while it shows (`trashedArtifacts`).
-        didSet { if activeTab == .trash, oldValue != .trash { reloadTrash() } }
-    }
+    var activeTab: ArchiveTab = .artifacts
 
     /// The command a view owns, waiting for that view to run it (slice 82). One intent
     /// for every such command; each owning view claims the ones it runs
