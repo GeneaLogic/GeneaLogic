@@ -14,25 +14,28 @@ loop of writes does this (52 measured it and left it until a real workload hit i
 
 ## Design forks
 
-1. **A second lock decides who is next** *(recommended; the issue's proposal)*.
+1. **A second lock decides who is next** *(agreed; the issue's proposal)*.
    `.index/<machine-key>/next`, beside `lock`. A writer takes `next`, holds it while it waits
    for `lock`, and frees it once it has `lock`. A writer coming back for its next write
    queues behind whoever is waiting. `lock` is still the only permission to write, nothing
    that holds it ever waits for `next`, and an older build that ignores `next` is still
    safe. *Not:* a pause between files, a longer wait in `genea`, or one lock for the whole
    import (the issue says why).
-2. **A stuck waiter loses its turn** *(recommended; not in the issue)*. The kernel frees
+2. **A stuck waiter loses its turn** *(agreed; not in the issue)*. The kernel frees
    `next` when a process dies, but not when it is suspended. Press ⌃Z on a waiting `genea`
    and every other writer would time out, though nobody is writing. So a writer waiting for
    `next` also looks at `lock`, and goes ahead once `lock` has been free for 250 ms: a live
    waiter would have taken it within 10. *Not:* a plain 250 ms limit on waiting for `next`,
    which brings the starvation back when writes are long.
-3. **An import waits up to 60 s for each file, then stops** *(recommended)*. Turns let other
+3. **An import waits up to 60 s for each file, then stops** *(agreed)*. Turns let other
    processes in during an import, and one that then holds the archive for more than 5 s (a
    large reindex) would fail every file whose wait ran out. The alert shows only the last
    failure, so the rest would go unnoticed. Instead:
    - Imports and attaches wait up to 60 s, with the "Waiting for another process" bar
      showing. Every other write, and `genea`, keeps 5 s.
+   - The app asks for it per call: `addArtifact` and `attachFile` gain `waitingUpTo:`, 5 s
+     unless given. *Not* a public property on `Archive`, which would change every write in
+     the window.
    - If that runs out, the files left aren't tried: at 60 s each, a stuck process would hold
      up a 400-file import for hours.
    - The alert says how many files weren't added.
