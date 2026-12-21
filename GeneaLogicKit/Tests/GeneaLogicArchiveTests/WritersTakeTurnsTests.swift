@@ -112,6 +112,20 @@ import Glibc
         #expect(archive.artifacts().count == 1)
     }
 
+    /// A limit that runs out during those 250 ms doesn't fail a write to an archive
+    /// nobody is writing.
+    @Test func passingOverAStuckWaiterIsNotCutShortByTheLimit() throws {
+        let root = TestSupport.makeTempDirectory()
+        let archive = try Archive.create(at: root)
+        archive.lockTimeout = 0.05
+        let stuck = try RawLock(ArchiveLayout.nextWriterURL(in: root))
+        #expect(stuck.take())
+
+        try archive.addArtifact(.sample(title: "Went ahead"))
+        #expect(archive.artifacts().count == 1)
+        stuck.free()
+    }
+
     /// The other half of that rule: while someone is writing, the line is moving,
     /// and a long wait for `next` is no reason to jump it.
     @Test func aWriterWaitsItsTurnHoweverLongTheWriteTakes() throws {

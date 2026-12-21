@@ -202,7 +202,9 @@ final class ArchiveLock {
                 waiting.withLock { $0 += 1 }
                 counted = true
             }
-            guard SuspendingClock.now < deadline else {
+            // Partway through passing over a stuck waiter, finish: nobody is writing,
+            // and it is at most 250 ms more.
+            guard SuspendingClock.now < deadline || freeLooks > 0 else {
                 throw ArchiveError.archiveBusy(archiveRoot, holderPID: holderPID())
             }
             usleep(delayMicroseconds)
