@@ -36,7 +36,7 @@ import Glibc
         let finished = DispatchSemaphore(value: 0)
 
         try looping.withLock {
-            DispatchQueue.global().async {
+            inBackground {
                 _ = try? archive.addArtifact(.sample(title: "Waiting"))
                 finished.signal()
             }
@@ -80,7 +80,7 @@ import Glibc
         let writing = try RawLock(ArchiveLayout.lockURL(in: root))
         #expect(writing.take())
         let finished = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        inBackground {
             _ = try? archive.addArtifact(.sample(title: "Passed over"))
             finished.signal()
         }
@@ -123,7 +123,7 @@ import Glibc
         #expect(writing.take())
         #expect(ahead.take())
         let finished = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        inBackground {
             _ = try? archive.addArtifact(.sample(title: "Third in line"))
             finished.signal()
         }
@@ -153,7 +153,7 @@ import Glibc
         #expect(ahead.take())
         #expect(!archive.isWaitingForAnotherProcess)
         let finished = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        inBackground {
             _ = try? archive.addArtifact(.sample(title: "Blocked twice"))
             finished.signal()
         }
@@ -177,7 +177,7 @@ import Glibc
         #expect(writing.take())
         let nextURL = ArchiveLayout.nextWriterURL(in: root)
         let held = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        inBackground {
             let ahead = try? RawLock(nextURL)
             _ = ahead?.take()
             held.signal()
@@ -205,7 +205,7 @@ import Glibc
 
         #expect(writing.take())
         let finished = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        inBackground {
             if let artifact = try? archive.addArtifact(.sample(title: "Patient"), waitingUpTo: 60) {
                 _ = try? archive.attachFile(
                     copyingFrom: source, to: artifact.uid, role: .accessCopy, waitingUpTo: 60)
@@ -248,6 +248,12 @@ import Glibc
             free()
             return false
         }
+    }
+
+    /// A thread of its own: with the whole suite running, a block on the global queue
+    /// was measured waiting 32 s to start.
+    private func inBackground(_ body: @escaping @Sendable () -> Void) {
+        Thread.detachNewThread(body)
     }
 
     private func waitUntil(_ condition: () -> Bool) throws {

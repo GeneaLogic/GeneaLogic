@@ -174,7 +174,7 @@ import Glibc
         let importing = try Archive.open(at: root)
         let mayStop = DispatchSemaphore(value: 0)
         let stopped = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        Thread.detachNewThread {
             while mayStop.wait(timeout: .now()) == .timedOut {
                 guard
                     let artifact = try? importing.addArtifact(
