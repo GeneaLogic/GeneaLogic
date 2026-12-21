@@ -4710,7 +4710,8 @@ been two slices.
   main-thread read waits it out; hence `linkSuggestionInput()` and the pure
   `suggestLinks(in:)`, 45m's split again. **Also fixed:** a pair dismissed during a sweep
   came back when it landed. Main-thread cost of an edit, 413 people and 100 open names,
-  Debug: about 1.17 s → 45 ms, of which 7 ms is the answer landing.
+  Debug: about 1.17 s → 45 ms, of which 7 ms is the answer landing. **Audit gotcha** (in
+  Dark mode, older than 94): the contrast check fails wrapped text it measures at 12:1.
 
 ## Carryovers and parked work
 

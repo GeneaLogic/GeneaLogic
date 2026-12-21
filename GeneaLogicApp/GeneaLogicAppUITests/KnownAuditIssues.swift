@@ -123,6 +123,21 @@ struct KnownAuditIssue {
                 }
             }),
         KnownAuditIssue(
+            name: "Wrapped text the contrast check misjudges",
+            why: """
+                The duplicates pane's warning wraps to two lines, and the audit fails its
+                contrast though its own screenshot of it measures 12:1, against the 4.5:1 it
+                asks for. Full-strength text failed as well, and the same text held to one
+                line passed (slice 94's hand-off), so the wrapping trips the check, not the
+                colours. Matched by the text, so other wrapped text is still judged.
+                """,
+            matches: { issue, element, _ in
+                guard issue.auditType == .contrast, let element else { return false }
+                return misjudgedWrappedText.contains {
+                    (element.value as? String)?.hasPrefix($0) == true
+                }
+            }),
+        KnownAuditIssue(
             name: "AppKit's alert",
             why: """
                 A confirmation (Merge People…) is AppKit's alert, built from AppKit's own
@@ -168,6 +183,8 @@ struct KnownAuditIssue {
     ]
 
     /// The titles and descriptions of the empty states the walk reaches.
+    static let misjudgedWrappedText = ["These two records may describe one person."]
+
     static let contentUnavailableText = [
         "Select an Artifact", "Choose an artifact from the list",
         "Archive Is Intact",
