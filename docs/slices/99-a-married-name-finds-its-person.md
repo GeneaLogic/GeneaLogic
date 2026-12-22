@@ -95,7 +95,7 @@ suggestions in the rows they have, and VoiceOver reads the reason as part of the
 - **Linux:** `scripts/linux-test.sh` for both packages.
 - **The accessibility audit** isn't needed: no new controls.
 - **Hand-test.** Claude runs the `genea` half and rechecks a copy of the real archive. The
-  user's, on a throwaway sample with Fay's married name removed and Sidney's 1938 death
-  record unlinked from her: Review suggests Fay Feldberg for "Fay Hanner" and says why;
-  confirm it, use Add as Name… on that source, then ⌘Z twice. (Not her census line: its birthplace, "Russia", conflicts with
-  "Kutno, Poland", and that alone keeps it out of Review today.)
+  user's, on a throwaway sample with Fay's married name removed: on Sidney's 1938 death
+  record, Review suggests Fay Feldberg for "Fay Hanner" and says why; confirm it, use Add as
+  Name… on that source, then ⌘Z twice. (Not her census line: its birthplace, "Russia",
+  conflicts with "Kutno, Poland", and that alone keeps it out of Review today.)
