@@ -366,6 +366,11 @@ comparison was reached*, `score` is an **integer 0–100**, and `delta` is an in
 (e.g. birth-year offset) used with `kind: "within"`. A non-empty `conflicts` is a
 human-review flag, not something to average away.
 
+`known-variant` means the recorded name agreed with a variant of the person's names, not
+with a name stored on the person, and `nameAlgo` then says where the variant came from.
+`partner-surname` is the person's given name with a partner's surname, for a couple where
+neither is recorded with the other's.
+
 `granularity` is an **open** vocab (known:
 `specific`/`partial`/`coarse`/`unqualified`) stating *how far down a hierarchy* two
 values agreed, for a dimension whose agreement is layered. Today only `birthPlace` sets

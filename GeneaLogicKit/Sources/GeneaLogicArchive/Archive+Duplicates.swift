@@ -128,7 +128,7 @@ extension Archive {
             // from depending on which person the loop happened to reach first.
             let views = corpus.persons
                 .sorted { $0.uid.raw < $1.uid.raw }
-                .map { corpus.personView(of: $0) }
+                .map { corpus.personView(of: $0, implyingNames: false) }
 
             return DuplicateScanInput(views: views, places: corpus.places, dismissed: dismissed)
         }

@@ -4787,6 +4787,23 @@ been two slices.
   right for a check and wrong for an add, so adding reads it; and a record that is a symbolic
   link is sized through the link everywhere (`contentLength`), or accepting its contents
   recorded the link's length beside the target's hash.
+- **99 — A married name finds its person** (engine; spec §6.3 wording, no field changes; #8).
+  The name dimension read only stored names, so "Gussie Feldberg" matched nobody when the
+  archive had Gussie Haskel, married to Solomon Feldberg. `ImpliedNames` now gives each
+  partner the other's surname while scoring, and stores nothing. **Both directions, settled by
+  the record:** a person has no sex on record and naming customs vary by culture, so what
+  stops the guess is either surname appearing on the other's record. That check reads the
+  surname part, not the whole name, or Fay Marcus would look settled by her husband's given
+  name, Marcus. **95% of a stored name's score, measured:** at 100% she ties with a woman
+  stored under that very name; at 85% she loses to her even beside her own husband.
+  `known-variant` is written for the first time, with `nameAlgo` `partner-surname` to say why;
+  both front ends already drew it. Spouse and parent names use it too, or one death record
+  would match the wife and tell her husband his wife's name disagrees. **`DuplicateMatcher`
+  must not read implied names:** sisters-in-law who share a given name would be offered for
+  merging at 71. A person added twice because of this bug is still offered, at 75, once the
+  married name is recorded. `toolIdentifier` → `genealogic-matcher/7`; nothing moved on the
+  real archive. **Gotcha for hand-tests:** the sample's 1915 census line scores 29 against Fay
+  under any name, because "Russia" conflicts with "Kutno, Poland".
 
 ## Carryovers and parked work
 

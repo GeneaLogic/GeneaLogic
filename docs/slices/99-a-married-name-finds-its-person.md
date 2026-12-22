@@ -32,9 +32,9 @@ only 12 people, so that shows nothing broke, not how often a wrong suggestion tu
 ## Design forks
 
 1. **Either partner may take the other's surname, until the archive shows which did**
-   *(agreed)*. A person's record has no sex, and who takes whose name varies by culture, so "only wives" can't be the rule. Once
-   either one has the other's surname on record, nothing more is worked out for that couple,
-   which removes the "Solomon Haskel" row above. *The alternative:* always try both, which
+   *(agreed)*. A person's record has no sex, and who takes whose name varies by culture, so
+   "only wives" can't be the rule. Once either one has the other's surname on record,
+   nothing more is worked out for that couple, which removes the "Solomon Haskel" row above. *The alternative:* always try both, which
    keeps that wrong suggestion after the user has recorded her married name.
 2. **It scores 5% below a stored name, and says why** *(agreed)*. The row reads
    "Known variant, via Partner Surname": `kind` is `known-variant`, and `nameAlgo` is
