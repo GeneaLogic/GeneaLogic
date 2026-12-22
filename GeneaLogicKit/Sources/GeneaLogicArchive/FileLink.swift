@@ -37,11 +37,21 @@ extension Archive {
     /// Never downloads: an alias is known by its first bytes, and a file that isn't on
     /// this machine is left unread and answered `nil`.
     public static func linkKind(at url: URL) -> LinkKind? {
+        linkKind(at: url, downloading: false, isDataless: isDataless)
+    }
+
+    /// `linkKind(at:)`, and the same question for a file about to be **added**, which has to
+    /// be answered: `downloading` reads one that isn't on this machine, as copying it would
+    /// anyway. Without that, an alias iCloud had evicted was stored as the file
+    /// (`/code-review`, 98). `isDataless` is a parameter for the tests, which can't make one.
+    static func linkKind(
+        at url: URL, downloading: Bool, isDataless: (stat) -> Bool
+    ) -> LinkKind? {
         guard let st = FileLink.lstat(url) else { return nil }
         switch st.st_mode & S_IFMT {
         case S_IFLNK: return .symbolicLink
         case S_IFREG:
-            guard !isDataless(st), Int64(st.st_size) > Int64(FileLink.aliasHeader.count),
+            guard downloading || !isDataless(st), Int64(st.st_size) > Int64(FileLink.aliasHeader.count),
                 FileLink.startsAsAlias(url)
             else { return nil }
             return .alias
@@ -53,12 +63,16 @@ extension Archive {
     /// `attachFile` and `replaceFile` copy, and take the name from.
     ///
     /// Public for a host that does something before attaching, such as creating the
-    /// artifact, and must not do it for a link that will be refused.
+    /// artifact, and must not do it for a link that will be refused. May download, so not
+    /// for the main thread.
     ///
     /// - Throws: `ArchiveError.linkNotFollowed`. A `url` with nothing at it is returned
     ///   as it is, for the caller to refuse as it refuses any missing file.
     public static func originalFile(at url: URL) throws -> URL {
-        guard let kind = linkKind(at: url) else { return url }
+        func kindToAdd(at url: URL) -> LinkKind? {
+            linkKind(at: url, downloading: true, isDataless: isDataless)
+        }
+        guard let kind = kindToAdd(at: url) else { return url }
         func refusal(_ reason: LinkRefusal, _ original: URL? = nil) -> ArchiveError {
             .linkNotFollowed(
                 url, kind: kind, original: original?.lastPathComponent, reason: reason)
@@ -87,7 +101,7 @@ extension Archive {
                 throw refusal(.aliasUnsupported)
                 #endif
             }
-            next = linkKind(at: current)
+            next = kindToAdd(at: current)
         }
 
         var st = stat()
@@ -124,6 +138,17 @@ enum FileLink {
     /// Whether anything is at `url`, a link with no target included. `fileExists` follows
     /// a link, so it answers for the target.
     static func isPresent(_ url: URL) -> Bool { lstat(url) != nil }
+
+    /// The length of what a read of `url` would return, following a symbolic link.
+    /// `attributesOfItem` gives the link's own, which disagrees with a hash taken through
+    /// it: a record may be a symbolic link (`/code-review`, 98).
+    static func contentLength(_ url: URL) -> Int64? {
+        var st = stat()
+        let ok = url.withUnsafeFileSystemRepresentation { path in
+            path.map { stat($0, &st) == 0 } ?? false
+        }
+        return ok ? Int64(st.st_size) : nil
+    }
 
     static func isSymbolicLink(_ url: URL) -> Bool {
         lstat(url).map { $0.st_mode & S_IFMT == S_IFLNK } ?? false

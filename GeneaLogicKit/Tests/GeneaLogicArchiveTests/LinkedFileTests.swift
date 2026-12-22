@@ -328,6 +328,48 @@ import Glibc
         #expect(try Data(contentsOf: moved) == before)
     }
 
+    /// Accepting the contents hashes through the link, so it must measure through it too.
+    @Test func acceptingALinkedRecordRecordsItsTargetsLength() throws {
+        let stage = try stage()
+        let path = "artifacts/letter/record.json"
+        let record = stage.root.appendingPathComponent(path)
+        let moved = stage.folder.appendingPathComponent("record.json")
+        try FileManager.default.moveItem(at: record, to: moved)
+        try link(.symbolicLink, at: record, to: moved)
+
+        let archive = try Archive.open(at: stage.root)
+        try archive.rebaseline()
+        #expect(
+            try archive.verifyIntegrity().issues == [
+                .linkedFile(path: path, kind: .symbolicLink, target: moved.path)
+            ])
+        #expect(archive.sweepFileSizes().foundNothingMissing)
+    }
+
+    /// Nothing reads a record through an alias, so it is damage and not a link that the
+    /// next write puts right.
+    @Test func aRecordThatIsAnAliasIsDamage() throws {
+        let stage = try stage()
+        let record = stage.root.appendingPathComponent("artifacts/letter/record.json")
+        let moved = stage.folder.appendingPathComponent("record.json")
+        try FileManager.default.moveItem(at: record, to: moved)
+        try link(.alias, at: record, to: moved)
+
+        let issues = try Archive.open(at: stage.root).verifyIntegrity().issues
+        #expect(!issues.isEmpty)
+        #expect(linkFindings(issues).isEmpty, "got \(issues)")
+    }
+
+    /// A check leaves a file that isn't downloaded unread; adding one has to know.
+    @Test func anEvictedAliasIsReadOnlyWhenAdding() throws {
+        let stage = try stage()
+        let alias = stage.folder.appendingPathComponent("alias")
+        try link(.alias, at: alias, to: stage.original)
+        #expect(Archive.linkKind(at: alias, downloading: false, isDataless: { _ in true }) == nil)
+        #expect(
+            Archive.linkKind(at: alias, downloading: true, isDataless: { _ in true }) == .alias)
+    }
+
     @Test func aStrayLinkWithNoTargetIsNamedRelativeToTheArchive() throws {
         let stage = try stage()
         try link(

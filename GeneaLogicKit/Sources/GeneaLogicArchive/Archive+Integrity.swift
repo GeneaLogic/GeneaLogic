@@ -583,18 +583,14 @@ extension Archive {
 
             // Still a symbolic link: a record's, since a payload's stopped above. It is
             // reported and then checked through, as every read of it goes (slice 98).
-            let isLinkedRecord = FileLink.isSymbolicLink(fileURL)
-            if isLinkedRecord {
+            if FileLink.isSymbolicLink(fileURL) {
                 issues.append(Self.linkedFile(entry.path, at: fileURL, kind: .symbolicLink))
             }
 
             var mismatches: [IntegrityReport.Issue] = []
             var actualSHA256: String?
             var sizeMoved = false
-            let sized = isLinkedRecord ? fileURL.resolvingSymlinksInPath() : fileURL
-            if let attributes = try? fm.attributesOfItem(atPath: sized.path),
-                let size = (attributes[.size] as? NSNumber)?.int64Value,
-                size != entry.byteLength
+            if let size = FileLink.contentLength(fileURL), size != entry.byteLength
             {
                 sizeMoved = true
                 mismatches.append(
@@ -685,11 +681,15 @@ extension Archive {
                 issues.append(.interruptedWrite(path: entry.path))
             } else if delivery.covers(entry), !mismatches.isEmpty {
                 issues.append(.awaitingDelivery(path: entry.path))
-            } else if actualSHA256 != nil, Self.linkKind(at: fileURL) == .alias {
+            } else if actualSHA256 != nil,
+                !ArchiveLayout.isEngineAuthored(relativePath: entry.path),
+                Self.linkKind(at: fileURL) == .alias
+            {
                 // **An alias matches its own record**: it was stored as the file, so its
                 // size and hash are the recorded ones and only its bytes give it away
                 // (slice 98). Asked once the pass has read the file, so it downloads
-                // nothing the pass didn't.
+                // nothing the pass didn't. A record that is an alias can't be read at all,
+                // so it stays a mismatch and an unreadable record, whose repair is Restore.
                 issues.append(Self.linkedFile(entry.path, at: fileURL, kind: .alias))
             } else {
                 issues.append(contentsOf: mismatches)
@@ -1200,10 +1200,7 @@ extension Archive {
     /// reproduces is two versions of one record that very often agree on length.
     private func fileMatches(_ entry: ManifestEntry) -> Bool {
         let url = rootURL.appendingPathComponent(entry.path)
-        guard
-            let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size]
-                as? NSNumber, size.int64Value == entry.byteLength
-        else { return false }
+        guard FileLink.contentLength(url) == entry.byteLength else { return false }
         return (try? Checksum.sha256Hex(ofFileAt: url)) == entry.sha256
     }
 

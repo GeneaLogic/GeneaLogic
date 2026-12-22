@@ -294,7 +294,8 @@ public struct IntegrityReport: Sendable, Equatable {
         /// the archive holds a pointer and not the contents. `target` is where it points,
         /// when that can be told. The repair is `replaceFile`, with the original.
         ///
-        /// Not `.missingFile`: the user sees something there. A **record** that is a
+        /// Not `.missingFile`: the user sees something there. Never an alias where a record
+        /// belongs, which reads as damage and is reported as that. A **record** that is a
         /// symbolic link is reported too, but still read, and the next write to it puts a
         /// real file in its place; one with no target stays `.missingFile`, whose repair
         /// is the preserved copy.

@@ -4782,7 +4782,11 @@ been two slices.
   and a file panel should grant both, hence the refusal's advice. **Replace stages nothing for
   a missing file or a link** (#83); undoing it brings back the entry alone. **Gotcha:**
   `fileExists` follows a link, so Detach left one with no target behind as a stray; code that
-  moves or removes what is at a path asks `FileLink.isPresent`.
+  moves or removes what is at a path asks `FileLink.isPresent`. **From `/code-review`:**
+  `linkKind(at:)` leaves a file iCloud has evicted unread and says it is no link, which is
+  right for a check and wrong for an add, so adding reads it; and a record that is a symbolic
+  link is sized through the link everywhere (`contentLength`), or accepting its contents
+  recorded the link's length beside the target's hash.
 
 ## Carryovers and parked work
 
