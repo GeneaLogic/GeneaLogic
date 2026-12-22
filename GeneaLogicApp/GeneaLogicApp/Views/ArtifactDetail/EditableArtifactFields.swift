@@ -36,6 +36,11 @@ struct EditableArtifactFields: View {
     /// (§4.2 — absence must not assert the record is a first-hand original).
     @State private var sourceDerivation: SourceDerivation?
     @FocusState private var focus: Field?
+    /// The fields typed in since they were last saved. Quitting and closing go by this, not
+    /// by the focus: neither moves it, so neither reaches the save on blur (slice 97).
+    @State private var unsaved: Set<Field> = []
+    /// Names this view's offer in `ArchiveModel.fieldEdits`.
+    @State private var editsID = UUID()
 
     init(artifact: Artifact, primaryDate: String?) {
         self.artifact = artifact
@@ -145,6 +150,17 @@ struct EditableArtifactFields: View {
         .frame(maxWidth: Layout.fieldColumnMaxWidth, alignment: .leading)
         // Commit a text field when focus leaves it (moves to another field or away).
         .onChange(of: focus) { previous, _ in commitText(previous) }
+        .onChange(of: title) { unsaved.insert(.title) }
+        .onChange(of: tagsText) { unsaved.insert(.tags) }
+        .onChange(of: language) { unsaved.insert(.language) }
+        .onChange(of: originalFormat) { unsaved.insert(.originalFormat) }
+        .onChange(of: notes) { unsaved.insert(.notes) }
+        .onAppear { model.fieldEdits[editsID] = saveUnsaved }
+        // Closing the window, switching area or showing another artifact.
+        .onDisappear {
+            model.fieldEdits[editsID] = nil
+            saveUnsaved()
+        }
         // Return commits the focused single-line field.
         .onSubmit { commitText(focus) }
         // Pickers commit immediately; the guard skips the no-op echo from re-seeding.
@@ -185,7 +201,11 @@ struct EditableArtifactFields: View {
         // tabbing on doesn't yank focus back out from under the user — and *after*
         // the re-seed, so the `commitText` that focus loss triggers compares equal
         // and writes nothing.
-        .onChange(of: artifact) { _, _ in releaseFocusIfOverwritten() }
+        .onChange(of: artifact) { _, _ in
+            releaseFocusIfOverwritten()
+            // The offer holds the record it compares against.
+            model.fieldEdits[editsID] = saveUnsaved
+        }
         // A **rejected** write needs the same treatment and cannot use the trigger
         // above: nothing was written, so the record is unchanged and `artifact`
         // compares equal. Without this the field goes on displaying text the
@@ -193,9 +213,18 @@ struct EditableArtifactFields: View {
         .onChange(of: model.writeFailures) { _, _ in releaseFocusIfOverwritten() }
     }
 
+    /// Saves what was typed and not yet saved (`PendingWrites.saveFieldEdits`).
+    private func saveUnsaved() {
+        // Not for an artifact that has gone, which would only raise an error.
+        guard !unsaved.isEmpty, model.archive?.artifact(withID: artifact.uid) != nil
+        else { return }
+        for field in unsaved { commitText(field) }
+    }
+
     /// Writes the field that just lost focus, if its value actually changed.
     private func commitText(_ field: Field?) {
         guard let field else { return }
+        unsaved.remove(field)
         switch field {
         case .title:
             let trimmed = title.trimmed

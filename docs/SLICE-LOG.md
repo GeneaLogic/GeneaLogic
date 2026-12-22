@@ -4746,6 +4746,21 @@ been two slices.
   starvation test; with turns the order can be forced, by letting the loop's writer come back
   only once the other is seen holding `next`.
 
+- **97 — Quitting keeps your edits** (app; no format change; #137). A quit dropped every
+  write still queued, and any text in an inspector field the user hadn't left; closing the
+  window lost the text too. **The invariant:** `applicationShouldTerminate` answers through
+  `QuitCoordinator`, which saves the fields, then holds the quit until no model in
+  `PendingWrites` is writing, a closed window's included. A new `actionError` calls it off.
+  **Fields go by what was typed since the last save (`unsaved`), not by the focus**: tests
+  with several windows had text in a field that SwiftUI said had no focus.
+  **Three AppKit traps.** A second `terminate` while one is held exits without asking the
+  delegate, hence `finishBeforeExit` in `applicationWillTerminate`. A modal alert run from a
+  `Task` blocks the main queue, so the writes it waits for never land; run it from
+  `RunLoop.main.perform`. And `terminate` itself called from a `Task` or a main-queue block
+  hangs for the same reason once the answer is `.terminateLater`: whatever updates the app
+  (#68) must quit from an event. **For #138:** `FileBatch` counts an import and can stop it
+  between files; scans have none, since their pages exist nowhere else.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

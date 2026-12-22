@@ -45,7 +45,9 @@ struct GeneaLogicAppApp: App {
         // longer reach this archive" state. (ARCHITECTURE.md §7.)
         .restorationBehavior(.automatic)
         // An archive's first window opens at this size; a reopened one keeps its own. The minimum is `ArchiveContainerView`'s (slice 81, G9).
-        .defaultSize(width: Layout.ArchiveWindow.defaultWidth, height: Layout.ArchiveWindow.defaultHeight)
+        .defaultSize(
+            width: Layout.ArchiveWindow.defaultWidth, height: Layout.ArchiveWindow.defaultHeight
+        )
         .commands {
             // View ▸ Show/Hide Sidebar (⌃⌘S). On Tree, which has no split view, the
             // responder chain disables it.
@@ -149,6 +151,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ArchiveAccessStore.shared.acquire(url)
             ArchiveOpenCoordinator.shared.open(url)
         }
+    }
+
+    /// A quit waits for what is still being saved (slice 97).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        QuitCoordinator.shared.shouldTerminate { sender.reply(toApplicationShouldTerminate: $0) }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        QuitCoordinator.shared.finishBeforeExit()
     }
 
     func applicationShouldHandleReopen(

@@ -53,10 +53,17 @@ still runs, so a queued write lands, and the quit can still be called off to sho
 - Models with writes in flight are held in one app-wide place, so a closed window's count too.
 - The import reports how many files it has done, and checks between files whether to stop.
   Attach and scans share that code. #138 will use both.
-- A stopped scan keeps the pages it hadn't added, as a refused one does (67).
+- **A scan is never stopped** *(changed while building)*. Its pages exist nowhere else. A
+  refused scan is offered back in an alert (67), and an app that is quitting has none. So a
+  scan gets the second panel.
+- **A second quit while one is held** (Quit in the Dock, say) *(found while building)*. AppKit
+  exits at once, without asking. `applicationWillTerminate` therefore waits too, for up to
+  a minute, and stops an import after its current file, since the panel can't take a click by then.
 - **Logging out and shutting down** go through the same path. If the writes outlast macOS's
   patience, it calls off the logout and names GeneaLogic, and nothing is lost.
 - An empty title still goes back to the stored one.
+- **Showing another artifact saves too** *(found while building)*. An import that ended while
+  you typed selected what it had added, and the new artifact's text replaced yours.
 
 ## Out of scope
 

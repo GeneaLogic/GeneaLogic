@@ -91,6 +91,15 @@ final class ArchiveModel {
     /// the batch, for this long as well. Settable for tests only.
     var batchWait: TimeInterval = 60
 
+    /// The imports and attaches in flight or queued, for a held quit to count and stop
+    /// (slice 97).
+    @ObservationIgnored var fileBatches: [FileBatch] = []
+
+    /// Saves the text typed in the inspector's fields and not yet saved, one entry for each
+    /// set of fields showing. They save as the focus leaves them, and a quit doesn't move
+    /// it (slice 97).
+    @ObservationIgnored var fieldEdits: [UUID: () -> Void] = [:]
+
     /// Scans a refused write kept, offered by the error alert's *Show in
     /// Finder*. Cleared only when the user dismisses the alert.
     ///
@@ -450,7 +459,9 @@ final class ArchiveModel {
 
     /// A transient per-action failure (e.g. an ingest error), surfaced as an
     /// `.alert`. `nil` when there is nothing to report.
-    var actionError: String?
+    var actionError: String? {
+        didSet { if actionError != nil { pendingWrites.errorRaised() } }
+    }
 
     /// Bool projection of `actionError` for `.alert(isPresented:)`. Reading it in
     /// a view body establishes the observation dependency a manual
@@ -736,6 +747,35 @@ final class ArchiveModel {
     /// model but left the editor's own `@State` untouched for exactly this reason.
     private(set) var writeFailures = 0
 
+    /// Where a quit looks for writes to wait for (slice 97). Settable for tests only.
+    @ObservationIgnored var pendingWrites = PendingWrites.shared
+
+    /// Whether the window has closed, leaving an error nowhere to appear but an alert of
+    /// the app's own (`endMutation`). A model that never had a window isn't one of these.
+    @ObservationIgnored private var hasClosedWindow = false
+
+    /// The window's container appeared.
+    func windowDidOpen() {
+        hasClosedWindow = false
+        pendingWrites.windowOpened(self)
+    }
+
+    /// The window's container went away. Its writes may still be landing.
+    func windowDidClose() {
+        hasClosedWindow = true
+        pendingWrites.windowClosed(self)
+        presentErrorIfWindowless()
+    }
+
+    private func presentErrorIfWindowless() {
+        guard hasClosedWindow, mutationsInFlight == 0, actionError != nil else { return }
+        let error = WindowlessError(
+            archiveName: url.deletingPathExtension().lastPathComponent, message: errorMessage,
+            keptScans: keptScans)
+        isShowingError = false
+        pendingWrites.presentWithoutWindow(error)
+    }
+
     /// Continuations parked in `writesSettled()`, resumed together when the last
     /// in-flight mutation commits.
     private var settledWaiters: [CheckedContinuation<Void, Never>] = []
@@ -876,6 +916,7 @@ final class ArchiveModel {
     /// question.
     private func beginMutation() {
         mutationsInFlight += 1
+        pendingWrites.began(self)
         guard waitIndicatorTask == nil else { return }
         waitIndicatorTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.waitIndicatorDelay)
@@ -891,6 +932,8 @@ final class ArchiveModel {
     private func endMutation() {
         mutationsInFlight -= 1
         guard mutationsInFlight == 0 else { return }
+        pendingWrites.settled(self)
+        presentErrorIfWindowless()
         waitIndicatorTask?.cancel()
         waitIndicatorTask = nil
         isWaitingOnAnotherProcess = false

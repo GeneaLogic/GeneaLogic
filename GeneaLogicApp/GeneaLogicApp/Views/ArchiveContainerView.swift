@@ -162,7 +162,10 @@ struct ArchiveContainerView: View {
                 model.load()
                 if model.archive != nil { windowState.load() }
             }
-            .onAppear { model.undoManager = undoManager }
+            .onAppear {
+                model.undoManager = undoManager
+                model.windowDidOpen()
+            }
             .onChange(of: undoManager) { _, manager in model.undoManager = manager }
             // Release the access `acquire`d before this window opened — but only if
             // this window actually owned the archive's slot. A dismissed duplicate
@@ -176,6 +179,7 @@ struct ArchiveContainerView: View {
             .onDisappear {
                 // The panel's items are this window's files (slice 87).
                 QuickLookPanel.shared.close(for: model)
+                model.windowDidClose()
                 if ArchiveAccessStore.shared.resignWindow(url, token: windowToken) {
                     let model = model
                     let token = windowToken
