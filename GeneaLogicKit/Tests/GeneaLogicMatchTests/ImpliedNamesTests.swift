@@ -64,7 +64,24 @@ import Testing
     }
 
     @Test func aGivenNameThatIsAlsoASurnameSettlesNothing() {
-        #expect(implied([name("Fay", "Marcus")], [name("Marcus", "Hanner")]) == ["Fay Hanner"])
+        let marcus = name("Marcus", "Hanner")
+        for extra in [
+            nil, name("Marcus", nil, type: .nickname), name(nil, nil, full: "Marcus Hanner"),
+        ] {
+            let husband = [marcus, extra].compactMap { $0 }
+            #expect(implied([name("Fay", "Marcus")], husband) == ["Fay Hanner"])
+        }
+    }
+
+    /// The matcher already hears these as the partner's surname, so the couple is settled.
+    @Test(arguments: [
+        ("Kowalska", "Kowalski"), ("Feldbers", "Feldberg"), ("Nowak-Feldberg", "Feldberg"),
+    ])
+    func aSurnameSpelledDifferentlyStillSettlesTheCouple(hers: String, his: String) {
+        let anna = [name("Anna", "Nowak"), name("Anna", hers, type: .married)]
+        let jan = [name("Jan", his)]
+        #expect(implied(anna, jan).isEmpty)
+        #expect(implied(jan, anna).isEmpty)
     }
 
     /// Her first husband's name is on her record, and is not hers to give to her second.
@@ -160,6 +177,20 @@ import Testing
         let scored = Matcher.score(record, against: view(solomon, partner: gussie))
         #expect(scored.breakdown.spouseName == MatchDimension(kind: .knownVariant, score: 95))
         #expect(scored.aggregateConfidence == 89)
+    }
+
+    /// Naming the right wife, however loosely, never costs her husband.
+    @Test(arguments: ["Gussie Feldberg", "Mrs. Gussie M. Feldberg", "Gussy Feldbers"])
+    func anImpliedSpouseNeverLowersAMatch(wife: String) {
+        let beside = [CoMention(localRef: "p2", nameAsRecorded: wife, role: .spouse)]
+        for born in [nil, "1880"] {
+            let husband = view(solomon, partner: gussie, born: born)
+            let with = Matcher.score(
+                mention("Solomon Feldberg", born: born, coMentions: beside), against: husband)
+            let without = Matcher.score(mention("Solomon Feldberg", born: born), against: husband)
+            #expect(with.breakdown.spouseName?.kind == .knownVariant)
+            #expect(with.aggregateConfidence >= without.aggregateConfidence)
+        }
     }
 
     /// A merge is the costlier mistake, so the duplicate scorer reads stored names only.

@@ -66,6 +66,8 @@ only 12 people, so that shows nothing broke, not how often a wrong suggestion tu
   Latin, as it does for the phonetic keys.
 - The worked-out name is compared as a stored one is, so "Gussie Feldbers" matches too.
 - A stored name wins a tie.
+- Whether a surname is already on record is judged as the matcher judges names, so Anna
+  Kowalska has Jan Kowalski's. One recorded only in another script isn't recognized.
 - Links already confirmed keep the breakdown they were stored with.
 
 ## Out of scope

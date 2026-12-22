@@ -4792,9 +4792,11 @@ been two slices.
   archive had Gussie Haskel, married to Solomon Feldberg. `ImpliedNames` now gives each
   partner the other's surname while scoring, and stores nothing. **Both directions, settled by
   the record:** a person has no sex on record and naming customs vary by culture, so what
-  stops the guess is either surname appearing on the other's record. That check reads the
-  surname part, not the whole name, or Fay Marcus would look settled by her husband's given
-  name, Marcus. **95% of a stored name's score, measured:** at 100% she ties with a woman
+  stops the guess is either surname appearing on the other's record. That check hears
+  surnames as the matcher does (Kowalska has Kowalski), and never reads a given name as one,
+  or Fay Marcus would look settled by her husband Marcus. **An implied spouse or parent is
+  left out of the roll-up where it would lower it** (`/code-review`): "Mrs. Gussie M.
+  Feldberg" cost Solomon two points against a record that didn't name her. **95% of a stored name's score, measured:** at 100% she ties with a woman
   stored under that very name; at 85% she loses to her even beside her own husband.
   `known-variant` is written for the first time, with `nameAlgo` `partner-surname` to say why;
   both front ends already drew it. Spouse and parent names use it too, or one death record

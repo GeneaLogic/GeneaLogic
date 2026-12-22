@@ -36,19 +36,40 @@ public enum ImpliedNames {
         }
     }
 
-    /// Whether any of `names` has a surname of `others`. A name stored only in full is
-    /// read whole; otherwise only its surname counts, or a man called Marcus would look
-    /// as if he had taken the name of his wife, Fay Marcus.
+    /// Whether any of `names` has a surname of `others`, as the matcher would hear it:
+    /// Anna Kowalska has taken Jan Kowalski's name. Nothing is lost by being that loose,
+    /// since surnames this close already match without an implied name.
     private static func carries(_ names: [PersonName], aSurnameOf others: [PersonName]) -> Bool {
-        let recorded = names.map { name in
-            Set(
-                NameNormalization.tokens(
-                    (hasText(name.surname) ? name.surname : name.resolvedText) ?? ""))
+        let given = Set(names.flatMap { parts($0.given) })
+        return names.contains { name in
+            let recorded = surnameParts(of: name, notGiven: given)
+            return others.contains { other in
+                let keyable =
+                    NameScript.isKeyable(name.script) && NameScript.isKeyable(other.script)
+                let surname = parts(other.surname)
+                return !surname.isEmpty
+                    && surname.allSatisfy { part in
+                        recorded.contains {
+                            NameMatching.compare(recorded: $0, candidate: part, keyable: keyable)
+                                .kind != .none
+                        }
+                    }
+            }
         }
-        return others.contains { other in
-            let surname = NameNormalization.tokens(other.surname ?? "")
-            return !surname.isEmpty && recorded.contains { $0.isSuperset(of: surname) }
-        }
+    }
+
+    /// The parts of `name` that may be a surname. One stored only in full is read whole,
+    /// less what this person's other names say is a given name: otherwise a man called
+    /// Marcus would look as if he had taken the name of his wife, Fay Marcus.
+    private static func surnameParts(of name: PersonName, notGiven given: Set<String>) -> [String] {
+        if hasText(name.surname) { return parts(name.surname) }
+        if hasText(name.given) { return [] }
+        return parts(name.full).filter { !given.contains($0) }
+    }
+
+    /// The words of a name, with a double-barrelled surname read as two.
+    private static func parts(_ text: String?) -> [String] {
+        NameNormalization.tokens(String((text ?? "").map { "-‐‑–".contains($0) ? " " : $0 }))
     }
 
     private static func hasText(_ part: String?) -> Bool {

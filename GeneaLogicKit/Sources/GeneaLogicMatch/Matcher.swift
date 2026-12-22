@@ -360,7 +360,32 @@ public enum Matcher {
     ///    agreeing detail is a hypothesis, and independent agreement is what makes it
     ///    a conclusion.
     /// 4. **A sharp conflict penalty**, applied last so it cannot be averaged away.
+    ///
+    /// A spouse or parent who agrees only through an implied name (slice 99) is left out
+    /// where counting them would lower the result: naming the right wife loosely must not
+    /// make the right husband score below a record that doesn't name her at all.
     private static func aggregate(
+        breakdown: MatchBreakdown,
+        sourceAuthorityWeight: Int,
+        informationQualityWeight: Int
+    ) -> Int {
+        var readings = [breakdown]
+        for relation in [\MatchBreakdown.spouseName, \.parents]
+        where breakdown[keyPath: relation]?.kind == .knownVariant {
+            readings += readings.map {
+                var without = $0
+                without[keyPath: relation] = nil
+                return without
+            }
+        }
+        return readings.map {
+            rollUp(
+                breakdown: $0, sourceAuthorityWeight: sourceAuthorityWeight,
+                informationQualityWeight: informationQualityWeight)
+        }.max() ?? 0
+    }
+
+    private static func rollUp(
         breakdown: MatchBreakdown,
         sourceAuthorityWeight: Int,
         informationQualityWeight: Int
