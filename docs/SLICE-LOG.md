@@ -4755,7 +4755,9 @@ been two slices.
   with several windows had text in a field that SwiftUI said had no focus. Unsaved means
   different from the record, and a re-seed skips those fields (`/code-review`): otherwise a
   landing write took back later typing, and another writer's tag with a comma was re-saved
-  as two.
+  as two. **A closing window saves its fields itself** (`windowDidClose`; the hand-test):
+  the inspector goes away after the window has released its sandbox access, so its own save
+  was refused. Only a window the app's scene opened shows this; one a test builds doesn't.
   **Three AppKit traps.** A second `terminate` while one is held exits without asking the
   delegate, hence `finishBeforeExit` in `applicationWillTerminate`. A modal alert run from a
   `Task` blocks the main queue, so the writes it waits for never land; run it from

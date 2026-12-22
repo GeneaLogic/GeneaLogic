@@ -53,6 +53,8 @@ still runs, so a queued write lands, and the quit can still be called off to sho
 - Models with writes in flight are held in one app-wide place, so a closed window's count too.
 - The import reports how many files it has done, and checks between files whether to stop.
   Attach and scans share that code. #138 will use both.
+- **A closing window saves its fields before it gives up access to the archive** *(found in
+  the hand-test)*. The inspector goes away later than the window, too late to write.
 - **A scan is never stopped** *(changed while building)*. Its pages exist nowhere else. A
   refused scan is offered back in an alert (67), and an app that is quitting has none. So a
   scan gets the second panel.

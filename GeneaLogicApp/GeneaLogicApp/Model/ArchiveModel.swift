@@ -766,10 +766,20 @@ final class ArchiveModel {
     }
 
     /// The window's container went away. Its writes may still be landing.
+    ///
+    /// **Saves the fields now**, not when they go away themselves: the inspector does that
+    /// after the window has given up its access to the archive, and the write was refused
+    /// (slice 97's hand-test).
     func windowDidClose() {
+        saveFieldEdits()
         hasClosedWindow = true
         pendingWrites.windowClosed(self)
         presentErrorIfWindowless()
+    }
+
+    /// Saves the text in any field the user hasn't left.
+    func saveFieldEdits() {
+        for save in fieldEdits.values { save() }
     }
 
     private func presentErrorIfWindowless() {

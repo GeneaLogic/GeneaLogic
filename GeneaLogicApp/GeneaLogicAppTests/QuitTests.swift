@@ -287,6 +287,27 @@ import Testing
         #expect(staged.model.fieldEdits.isEmpty)
     }
 
+    /// The whole window, whose inspector goes away after the rest of it: access to the
+    /// archive lasts until the text is saved. The archives here need no access to be
+    /// written, so this looks at when it is given up.
+    @Test func closingTheWindowKeepsItsAccessUntilTheTypingIsSaved() async throws {
+        let staged = try Staged()
+        defer { staged.cleanUp() }
+        let id = try staged.addArtifact("Before")
+        let window = try await staged.archiveWindow(showing: id)
+        defer { staged.forgetWindowState() }
+        try await staged.type("After", over: "Before", in: window)
+
+        try await AppTestSupport.withCompetitor(holdingTheLockAt: staged.root) {
+            window.performClose(nil)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(ArchiveAccessStore.shared.isHolding(staged.root))
+        }
+        #expect(
+            await AppTestSupport.poll { !ArchiveAccessStore.shared.isHolding(staged.root) })
+        #expect(try staged.titleOnDisk(id) == "After")
+    }
+
     /// An import that ends selects what it added, whoever is typing.
     @Test func showingAnotherArtifactSavesTheFieldBeingTypedIn() async throws {
         let staged = try Staged()
@@ -332,10 +353,12 @@ private final class Staged {
     private(set) var windowless: [WindowlessError] = []
     private let coordinator: QuitCoordinator
     private let folder: URL
+    private let identity: String
 
     init(grace: Duration = .seconds(30)) throws {
         (model, root) = try AppTestSupport.makeModel(undo: false)
         archive = try #require(model.archive)
+        identity = ArchiveBookmarks.identity(of: root)
         coordinator = QuitCoordinator(pending: pending, panel: panel, grace: grace)
         folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("genealogic-quit-tests-\(UUID().uuidString)")
@@ -389,6 +412,31 @@ private final class Staged {
         window.contentView = NSHostingView(rootView: try inspector(id))
         window.orderFrontRegardless()
         return window
+    }
+
+    /// The archive's own window, opened by the app's scene on `id`. A view in a window of
+    /// the test's goes away all at once when it closes, which a scene's does not.
+    func archiveWindow(showing id: ArtifactID) async throws -> NSWindow {
+        var state = WindowState()
+        state.selectedArtifactID = id.description
+        ArchiveBookmarks.shared.setWindowState(state, forIdentity: identity)
+        ArchiveOpenCoordinator.shared.open(root)
+
+        let title = root.deletingPathExtension().lastPathComponent
+        var window: NSWindow?
+        _ = await AppTestSupport.poll(for: .seconds(30)) {
+            window = NSApp.windows.first { $0.title == title }
+            return window != nil
+        }
+        return try #require(window)
+    }
+
+    /// Takes the archive's record out of the app's defaults.
+    func forgetWindowState() {
+        let key = "archiveWindowStates"
+        var states = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+        states[identity] = nil
+        UserDefaults.standard.set(states, forKey: key)
     }
 
     func show(_ id: ArtifactID, in window: NSWindow) throws {

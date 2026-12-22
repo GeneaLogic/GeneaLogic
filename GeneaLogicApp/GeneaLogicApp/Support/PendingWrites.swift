@@ -53,7 +53,7 @@ final class PendingWrites {
 
     /// Saves the text in any field the user hasn't left: a quit ends no field's focus.
     func saveFieldEdits() {
-        for save in open.flatMap(\.fieldEdits.values) { save() }
+        for model in open { model.saveFieldEdits() }
     }
 
     // MARK: - Batches of files
