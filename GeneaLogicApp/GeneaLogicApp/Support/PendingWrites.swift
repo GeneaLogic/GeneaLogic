@@ -19,6 +19,13 @@ final class PendingWrites {
     /// means something wasn't saved.
     private(set) var errorCount = 0
 
+    /// The app is on its way out (`QuitCoordinator.finishBeforeExit`), so nothing may ask
+    /// the user anything: an alert couldn't be answered, and would hold up the exit.
+    var isExiting = false
+
+    /// The models whose imports a quit has stopped.
+    private var stopped: [ArchiveModel] = []
+
     /// Shows an error that has no window to appear in. Tests replace it.
     var presentWithoutWindow: (WindowlessError) -> Void = { $0.present() }
 
@@ -40,6 +47,10 @@ final class PendingWrites {
 
     func errorRaised() { errorCount += 1 }
 
+    func report(_ error: WindowlessError) {
+        if !isExiting { presentWithoutWindow(error) }
+    }
+
     /// Saves the text in any field the user hasn't left: a quit ends no field's focus.
     func saveFieldEdits() {
         for save in open.flatMap(\.fieldEdits.values) { save() }
@@ -57,7 +68,16 @@ final class PendingWrites {
     /// Ends every import and attach after the file it is on. Edits queued behind them
     /// are still written.
     func stopAdding() {
+        for model in writing where model.fileBatches.contains(where: { !$0.isStopped }) {
+            stopped.append(model)
+        }
         for batch in stoppableBatches { batch.stop() }
+    }
+
+    /// The app is staying open after all, so what `stopAdding` left out has to be said.
+    func quitCalledOff() {
+        for model in stopped { Task { await model.reportFilesLeftOut() } }
+        stopped = []
     }
 
     private var stoppableBatches: [FileBatch] {
@@ -82,7 +102,7 @@ nonisolated final class FileBatch: Sendable {
     func fileAdded() { state.withLock { $0.added += 1 } }
     func stop() { state.withLock { $0.isStopped = true } }
 
-    /// The outcome of a file left out because the batch was stopped. Never reported: the
-    /// user asked for it.
+    /// The outcome of a file left out because the batch was stopped. Not a failure: the
+    /// user asked for it, and hears of it only if the app doesn't quit after all.
     struct Stopped: Error {}
 }

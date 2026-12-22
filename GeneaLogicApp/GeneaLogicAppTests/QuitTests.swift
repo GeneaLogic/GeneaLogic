@@ -101,6 +101,50 @@ import Testing
         #expect(try staged.artifactsOnDisk() == 40)
     }
 
+    /// Stopped, and then the app stays after all: what was left out is said.
+    @Test func aStoppedImportIsReportedIfTheAppStays() async throws {
+        let staged = try Staged(grace: .zero)
+        defer { staged.cleanUp() }
+        let id = try staged.addArtifact("Before")
+        let total = 300
+        let files = try staged.makeFiles(total)
+        staged.panel.answer = { content in
+            guard case .adding(let added, _) = content.work else { return .dontQuit }
+            return added > 0 ? .stopAdding : nil
+        }
+
+        staged.model.ingest(files)
+        // Enough behind the import for the second panel to come up.
+        for index in 0..<20 { staged.model.updateMetadata(of: id) { $0.title = "\(index)" } }
+        #expect(staged.quit() == .terminateLater)
+        #expect(await staged.reply() == false)
+        #expect(await AppTestSupport.poll { staged.model.actionInfo != nil })
+
+        let left = total - (try staged.artifactsOnDisk() - 1)
+        let notice = try #require(staged.model.actionInfo)
+        #expect(notice.hasPrefix("\(left) of \(total) files weren’t added"), "got: \(notice)")
+        #expect(staged.model.actionError == nil)
+    }
+
+    /// An app on its way out can't be answered, so it asks nothing.
+    @Test func anExitShowsNoAlert() async throws {
+        let staged = try Staged(grace: .zero)
+        defer { staged.cleanUp() }
+        let id = try staged.addArtifact("Before")
+        staged.archive.lockTimeout = 0.1
+        staged.model.windowDidOpen()
+        staged.pending.isExiting = true
+
+        try await AppTestSupport.withCompetitor(holdingTheLockAt: staged.root) {
+            staged.model.updateMetadata(of: id) { $0.title = "After" }
+            staged.model.windowDidClose()
+            #expect(staged.quit() == .terminateLater)
+            _ = await staged.reply()
+        }
+        #expect(staged.panel.shown.isEmpty)
+        #expect(staged.windowless.isEmpty)
+    }
+
     /// Any other write gets the panel with no way to stop it, and hears who is in the way.
     @Test func aSlowEditOffersNoStop() async throws {
         let staged = try Staged(grace: .milliseconds(50))
@@ -183,6 +227,49 @@ import Testing
         #expect(staged.quit() == .terminateLater)
         #expect(await staged.reply() == true)
         #expect(try staged.titleOnDisk(id) == "After")
+    }
+
+    /// The quit is called off, the user types on, and then the write it queued lands.
+    @Test func typingAfterDontQuitSurvivesTheWriteLanding() async throws {
+        let staged = try Staged(grace: .zero)
+        defer { staged.cleanUp() }
+        let id = try staged.addArtifact("Before")
+        let window = try await staged.fieldsWindow(for: id)
+        try await staged.type("After", over: "Before", in: window)
+        staged.panel.answer = { _ in .dontQuit }
+
+        try await AppTestSupport.withCompetitor(holdingTheLockAt: staged.root) {
+            #expect(staged.quit() == .terminateLater)
+            #expect(await staged.reply() == false)
+            try await staged.type("After, and more", over: "After", in: window)
+        }
+        await staged.model.writesSettled()
+        #expect(try staged.titleOnDisk(id) == "After")
+        try staged.show(id, in: window)
+        try await Task.sleep(for: .milliseconds(50))
+
+        window.contentView = nil
+        window.close()
+        #expect(await AppTestSupport.poll { (try? staged.titleOnDisk(id)) == "After, and more" })
+    }
+
+    /// Text the record put in a field is not the user's to save: read back from the field,
+    /// this tag would become two.
+    @Test func anotherWritersTagsAreNotRewritten() async throws {
+        let staged = try Staged()
+        defer { staged.cleanUp() }
+        let id = try staged.addArtifact("Before")
+        let window = try await staged.fieldsWindow(for: id)
+        #expect(await AppTestSupport.poll { !staged.model.fieldEdits.isEmpty })
+        _ = try staged.archive.updateMetadata(of: id) { $0.tags = ["Smith, John"] }
+        try staged.show(id, in: window)
+        #expect(await AppTestSupport.poll { staged.shows("Smith, John", in: window) })
+
+        #expect(staged.quit() == .terminateNow)
+        window.contentView = nil
+        window.close()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(staged.archive.artifact(withID: id)?.tags == ["Smith, John"])
     }
 
     /// Closing the window, or leaving the area, takes the fields away with the focus
@@ -325,6 +412,10 @@ private final class Staged {
             )
             .environment(model)
         }
+    }
+
+    func shows(_ text: String, in window: NSWindow) -> Bool {
+        window.contentView.flatMap { Self.field(showing: text, in: $0) } != nil
     }
 
     func type(_ text: String, over current: String, in window: NSWindow) async throws {

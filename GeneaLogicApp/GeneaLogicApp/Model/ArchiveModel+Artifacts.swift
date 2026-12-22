@@ -838,6 +838,11 @@ extension ArchiveModel {
     /// Puts a batch's failures in the error alert: the most recent one, after how
     /// many files it speaks for when there was more than one to add.
     private func reportFailures(of outcomes: [some FileOutcome]) {
+        let leftOut = outcomes.count { $0.failure is FileBatch.Stopped }
+        if leftOut > 0 {
+            let before = filesLeftOut ?? (count: 0, total: 0)
+            filesLeftOut = (before.count + leftOut, before.total + outcomes.count)
+        }
         let failures = outcomes.compactMap(\.failure).filter { !($0 is FileBatch.Stopped) }
         guard let last = failures.last else { return }
         guard outcomes.count > 1 else {
@@ -1002,7 +1007,15 @@ extension ArchiveModel {
             case 1: "The scan was kept. Show it in Finder to add it again."
             default: "The scans were kept. Show them in Finder to add them again."
             }
-        return [actionError, note].compactMap(\.self).joined(separator: "\n\n")
+        return [actionError, filesLeftOutNote, note].compactMap(\.self)
+            .joined(separator: "\n\n")
+    }
+
+    var filesLeftOutNote: String? {
+        guard let filesLeftOut else { return nil }
+        let verb = filesLeftOut.count == 1 ? "wasn’t" : "weren’t"
+        return "\(filesLeftOut.count) of \(filesLeftOut.total) files \(verb) added, because you "
+            + "stopped the import. The originals are where they were."
     }
 
     /// The scan path's `mutate`: runs `each` — `ingestEach` or `attachEach`,

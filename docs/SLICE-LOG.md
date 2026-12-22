@@ -4752,7 +4752,10 @@ been two slices.
   `QuitCoordinator`, which saves the fields, then holds the quit until no model in
   `PendingWrites` is writing, a closed window's included. A new `actionError` calls it off.
   **Fields go by what was typed since the last save (`unsaved`), not by the focus**: tests
-  with several windows had text in a field that SwiftUI said had no focus.
+  with several windows had text in a field that SwiftUI said had no focus. Unsaved means
+  different from the record, and a re-seed skips those fields (`/code-review`): otherwise a
+  landing write took back later typing, and another writer's tag with a comma was re-saved
+  as two.
   **Three AppKit traps.** A second `terminate` while one is held exits without asking the
   delegate, hence `finishBeforeExit` in `applicationWillTerminate`. A modal alert run from a
   `Task` blocks the main queue, so the writes it waits for never land; run it from

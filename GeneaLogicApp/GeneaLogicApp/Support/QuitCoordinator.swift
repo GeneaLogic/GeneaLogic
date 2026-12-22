@@ -29,7 +29,11 @@ final class QuitCoordinator {
         pending.saveFieldEdits()
         guard pending.errorCount == errors else { return .terminateCancel }
         guard pending.isWriting else { return .terminateNow }
-        Task { reply(await everythingSaved(errorsBefore: errors)) }
+        Task {
+            let isSaved = await everythingSaved(errorsBefore: errors)
+            if !isSaved { pending.quitCalledOff() }
+            reply(isSaved)
+        }
         return .terminateLater
     }
 
@@ -45,6 +49,11 @@ final class QuitCoordinator {
             }
             guard pending.errorCount == errorsBefore else { return false }
             guard pending.isWriting else { return true }
+            // `finishBeforeExit` has taken over, and nothing may ask any more.
+            if pending.isExiting {
+                try? await Task.sleep(for: .milliseconds(20))
+                continue
+            }
 
             switch await panel.ask({ self.content(errorsBefore: errorsBefore) }) {
             case .dontQuit: return false
@@ -70,6 +79,7 @@ final class QuitCoordinator {
     /// after its current file rather than waited out.
     func finishBeforeExit(timeout: TimeInterval = 60) {
         guard pending.isWriting else { return }
+        pending.isExiting = true
         pending.stopAdding()
         let deadline = Date(timeIntervalSinceNow: timeout)
         while pending.isWriting, Date.now < deadline {

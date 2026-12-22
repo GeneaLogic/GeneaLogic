@@ -61,6 +61,10 @@ still runs, so a queued write lands, and the quit can still be called off to sho
   a minute, and stops an import after its current file, since the panel can't take a click by then.
 - **Logging out and shutting down** go through the same path. If the writes outlast macOS's
   patience, it calls off the logout and names GeneaLogic, and nothing is lost.
+- **An import that was stopped is reported if the app then stays open** *(from
+  `/code-review`)*: how many files weren't added, and that the originals are where they were.
+- **A field with unsaved typing isn't overwritten** by a write landing under it *(from
+  `/code-review`)*, such as the one a called-off quit had queued.
 - An empty title still goes back to the stored one.
 - **Showing another artifact saves too** *(found while building)*. An import that ended while
   you typed selected what it had added, and the new artifact's text replaced yours.

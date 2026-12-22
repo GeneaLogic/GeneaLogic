@@ -95,6 +95,10 @@ final class ArchiveModel {
     /// (slice 97).
     @ObservationIgnored var fileBatches: [FileBatch] = []
 
+    /// What a stopped import left out, of how many. Said only if the quit that stopped it
+    /// is called off: `reportFilesLeftOut`, or the error alert.
+    var filesLeftOut: (count: Int, total: Int)?
+
     /// Saves the text typed in the inspector's fields and not yet saved, one entry for each
     /// set of fields showing. They save as the focus leaves them, and a quit doesn't move
     /// it (slice 97).
@@ -473,6 +477,7 @@ final class ArchiveModel {
             if !newValue {
                 actionError = nil
                 keptScans = []
+                filesLeftOut = nil
             }
         }
     }
@@ -773,7 +778,20 @@ final class ArchiveModel {
             archiveName: url.deletingPathExtension().lastPathComponent, message: errorMessage,
             keptScans: keptScans)
         isShowingError = false
-        pendingWrites.presentWithoutWindow(error)
+        pendingWrites.report(error)
+    }
+
+    /// Says what a stopped import left out, when the quit that stopped it was called off.
+    /// An error says it instead, if there is one (`errorMessage`).
+    func reportFilesLeftOut() async {
+        await writesSettled()
+        guard actionError == nil, let note = filesLeftOutNote else { return }
+        filesLeftOut = nil
+        guard hasClosedWindow else { return showInfo(note, title: "Import Stopped") }
+        pendingWrites.report(
+            WindowlessError(
+                archiveName: url.deletingPathExtension().lastPathComponent, message: note,
+                keptScans: []))
     }
 
     /// Continuations parked in `writesSettled()`, resumed together when the last
