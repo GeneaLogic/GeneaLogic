@@ -36,6 +36,11 @@ struct EditableArtifactFields: View {
     /// (§4.2 — absence must not assert the record is a first-hand original).
     @State private var sourceDerivation: SourceDerivation?
     @FocusState private var focus: Field?
+    /// The fields typed in since they were last saved. Quitting and closing go by this, not
+    /// by the focus: neither moves it, so neither reaches the save on blur (slice 97).
+    @State private var unsaved: Set<Field> = []
+    /// Names this view's offer in `ArchiveModel.fieldEdits`.
+    @State private var editsID = UUID()
 
     init(artifact: Artifact, primaryDate: String?) {
         self.artifact = artifact
@@ -145,6 +150,17 @@ struct EditableArtifactFields: View {
         .frame(maxWidth: Layout.fieldColumnMaxWidth, alignment: .leading)
         // Commit a text field when focus leaves it (moves to another field or away).
         .onChange(of: focus) { previous, _ in commitText(previous) }
+        .onChange(of: title) { noteTyping(in: .title) }
+        .onChange(of: tagsText) { noteTyping(in: .tags) }
+        .onChange(of: language) { noteTyping(in: .language) }
+        .onChange(of: originalFormat) { noteTyping(in: .originalFormat) }
+        .onChange(of: notes) { noteTyping(in: .notes) }
+        .onAppear { model.fieldEdits[editsID] = saveUnsaved }
+        // Closing the window, switching area or showing another artifact.
+        .onDisappear {
+            model.fieldEdits[editsID] = nil
+            saveUnsaved()
+        }
         // Return commits the focused single-line field.
         .onSubmit { commitText(focus) }
         // Pickers commit immediately; the guard skips the no-op echo from re-seeding.
@@ -185,7 +201,11 @@ struct EditableArtifactFields: View {
         // tabbing on doesn't yank focus back out from under the user — and *after*
         // the re-seed, so the `commitText` that focus loss triggers compares equal
         // and writes nothing.
-        .onChange(of: artifact) { _, _ in releaseFocusIfOverwritten() }
+        .onChange(of: artifact) { _, _ in
+            releaseFocusIfOverwritten()
+            // The offer holds the record it compares against.
+            model.fieldEdits[editsID] = saveUnsaved
+        }
         // A **rejected** write needs the same treatment and cannot use the trigger
         // above: nothing was written, so the record is unchanged and `artifact`
         // compares equal. Without this the field goes on displaying text the
@@ -193,9 +213,18 @@ struct EditableArtifactFields: View {
         .onChange(of: model.writeFailures) { _, _ in releaseFocusIfOverwritten() }
     }
 
+    /// Saves what was typed and not yet saved (`PendingWrites.saveFieldEdits`).
+    private func saveUnsaved() {
+        // Not for an artifact that has gone, which would only raise an error.
+        guard !unsaved.isEmpty, model.archive?.artifact(withID: artifact.uid) != nil
+        else { return }
+        for field in unsaved { commitText(field) }
+    }
+
     /// Writes the field that just lost focus, if its value actually changed.
     private func commitText(_ field: Field?) {
         guard let field else { return }
+        unsaved.remove(field)
         switch field {
         case .title:
             let trimmed = title.trimmed
@@ -229,6 +258,13 @@ struct EditableArtifactFields: View {
         }
     }
 
+    /// Marks `field` unsaved if it differs from the record. **Not on every change:** a
+    /// re-seed changes the text too, and saving what the record already says can alter it (a
+    /// tag with a comma in it comes back as two).
+    private func noteTyping(in field: Field) {
+        if differsFromRecord(field) { unsaved.insert(field) } else { unsaved.remove(field) }
+    }
+
     /// Re-seeds every field from the stored record and, if that overwrote the one
     /// the user is in, lets go of it. See the `onChange(of: artifact)` note above
     /// for why releasing focus matters and why it is conditional.
@@ -242,22 +278,29 @@ struct EditableArtifactFields: View {
     /// `reseed()` — i.e. the record changed under them rather than because of
     /// them. See the `onChange(of: artifact)` note above.
     private var focusedFieldWouldChange: Bool {
-        switch focus {
+        guard let focus, !unsaved.contains(focus) else { return false }
+        return differsFromRecord(focus)
+    }
+
+    private func differsFromRecord(_ field: Field) -> Bool {
+        switch field {
         case .title: title != artifact.title
         case .tags: tagsText != artifact.tags.joined(separator: ", ")
         case .language: language != (artifact.language ?? "")
         case .originalFormat: originalFormat != (artifact.originalFormat ?? "")
         case .notes: notes != (artifact.notes ?? "")
-        case nil: false
         }
     }
 
+    /// **Not a field with unsaved typing** (slice 97's `/code-review`): a write landing
+    /// under it, such as the one a called-off quit had queued, would take back what was
+    /// typed since. A refused write is still re-seeded, being no longer `unsaved`.
     private func reseed() {
-        title = artifact.title
-        tagsText = artifact.tags.joined(separator: ", ")
-        language = artifact.language ?? ""
-        originalFormat = artifact.originalFormat ?? ""
-        notes = artifact.notes ?? ""
+        if !unsaved.contains(.title) { title = artifact.title }
+        if !unsaved.contains(.tags) { tagsText = artifact.tags.joined(separator: ", ") }
+        if !unsaved.contains(.language) { language = artifact.language ?? "" }
+        if !unsaved.contains(.originalFormat) { originalFormat = artifact.originalFormat ?? "" }
+        if !unsaved.contains(.notes) { notes = artifact.notes ?? "" }
         mediaType = artifact.mediaType
         sourceTier = artifact.sourceAuthorityTier
         sourceDerivation = artifact.sourceDerivation

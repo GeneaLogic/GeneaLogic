@@ -291,7 +291,8 @@ extension ArchiveModel {
             return nil
         }
         if (try? source.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
-            actionError = "“\(name)” is a link to another file, so it can't be opened from the archive."
+            actionError =
+                "“\(name)” is a link to another file, so it can't be opened from the archive."
             return nil
         }
         let directory = destination.deletingLastPathComponent()
@@ -709,9 +710,12 @@ extension ArchiveModel {
     func ingest(_ urls: [URL]) {
         let extractor = MetadataExtractors.makeDefault()
         let wait = batchWait
+        let batch = beginBatch(of: urls)
         mutate(unopened: "Open an archive before adding media.") { archive in
-            Self.ingestEach(urls, into: archive, extractor: extractor, waitingUpTo: wait)
+            Self.ingestEach(
+                urls, into: archive, extractor: extractor, waitingUpTo: wait, batch: batch)
         } commit: { [self] outcomes in
+            endBatch(batch)
             commitIngest(outcomes)
         }
     }
@@ -719,9 +723,9 @@ extension ArchiveModel {
     /// `ingest`'s work, one outcome per URL (see `eachFile`).
     private nonisolated static func ingestEach(
         _ urls: [URL], into archive: Archive, extractor: (any MetadataExtractor)?,
-        waitingUpTo wait: TimeInterval
+        waitingUpTo wait: TimeInterval, batch: FileBatch? = nil
     ) -> [IngestOutcome] {
-        eachFile(urls) { url in
+        eachFile(urls, batch: batch) { url in
             // Set once the artifact exists, so a file that then fails to attach
             // still reports the artifact it left behind (slice 67's
             // `/code-review`): without it, commit never registered the add's
@@ -790,12 +794,19 @@ extension ArchiveModel {
     /// failure untried. Another process has held the archive for the whole of
     /// `batchWait`, and waiting that long again for every file left could take
     /// hours. Any other failure is that file's own.
+    ///
+    /// **So does `batch` being stopped** (slice 97), by a quit; `reportFailures` says
+    /// nothing of those files.
     private nonisolated static func eachFile<Outcome: FileOutcome>(
-        _ urls: [URL], add: (URL) -> Outcome
+        _ urls: [URL], batch: FileBatch?, add: (URL) -> Outcome
     ) -> [Outcome] {
         var outcomes: [Outcome] = []
         var busy: Error?
         for url in urls {
+            if batch?.isStopped == true {
+                outcomes.append(Outcome(failure: FileBatch.Stopped()))
+                continue
+            }
             if let busy {
                 outcomes.append(Outcome(failure: busy))
                 continue
@@ -807,15 +818,32 @@ extension ArchiveModel {
 
             let outcome = add(url)
             if case ArchiveError.archiveBusy? = outcome.failure { busy = outcome.failure }
+            if outcome.failure == nil { batch?.fileAdded() }
             outcomes.append(outcome)
         }
         return outcomes
     }
 
+    /// Counts an import or attach in, for a quit to wait for or stop. `nil` with no archive
+    /// open: `mutate` refuses that one, so nothing would count it out.
+    private func beginBatch(of urls: [URL]) -> FileBatch? {
+        guard archive != nil else { return nil }
+        let batch = FileBatch(total: urls.count)
+        fileBatches.append(batch)
+        return batch
+    }
+
+    private func endBatch(_ batch: FileBatch?) { fileBatches.removeAll { $0 === batch } }
+
     /// Puts a batch's failures in the error alert: the most recent one, after how
     /// many files it speaks for when there was more than one to add.
     private func reportFailures(of outcomes: [some FileOutcome]) {
-        let failures = outcomes.compactMap(\.failure)
+        let leftOut = outcomes.count { $0.failure is FileBatch.Stopped }
+        if leftOut > 0 {
+            let before = filesLeftOut ?? (count: 0, total: 0)
+            filesLeftOut = (before.count + leftOut, before.total + outcomes.count)
+        }
+        let failures = outcomes.compactMap(\.failure).filter { !($0 is FileBatch.Stopped) }
         guard let last = failures.last else { return }
         guard outcomes.count > 1 else {
             actionError = describe(last)
@@ -861,9 +889,12 @@ extension ArchiveModel {
     private func attach(_ urls: [URL], to id: ArtifactID) {
         let extractor = MetadataExtractors.makeDefault()
         let wait = batchWait
+        let batch = beginBatch(of: urls)
         mutate(unopened: "Open an archive before attaching files.") { archive in
-            Self.attachEach(urls, to: id, in: archive, extractor: extractor, waitingUpTo: wait)
+            Self.attachEach(
+                urls, to: id, in: archive, extractor: extractor, waitingUpTo: wait, batch: batch)
         } commit: { [self] outcomes in
+            endBatch(batch)
             commitAttach(outcomes, to: id)
         }
     }
@@ -871,9 +902,10 @@ extension ArchiveModel {
     /// `attach`'s work, one outcome per URL (see `eachFile`).
     private nonisolated static func attachEach(
         _ urls: [URL], to id: ArtifactID, in archive: Archive,
-        extractor: (any MetadataExtractor)?, waitingUpTo wait: TimeInterval
+        extractor: (any MetadataExtractor)?, waitingUpTo wait: TimeInterval,
+        batch: FileBatch? = nil
     ) -> [AttachOutcome] {
-        eachFile(urls) { url in
+        eachFile(urls, batch: batch) { url in
             do {
                 let attached = try archive.attachFile(
                     copyingFrom: url, to: id, role: Self.defaultFileRole,
@@ -975,7 +1007,15 @@ extension ArchiveModel {
             case 1: "The scan was kept. Show it in Finder to add it again."
             default: "The scans were kept. Show them in Finder to add them again."
             }
-        return [actionError, note].compactMap(\.self).joined(separator: "\n\n")
+        return [actionError, filesLeftOutNote, note].compactMap(\.self)
+            .joined(separator: "\n\n")
+    }
+
+    var filesLeftOutNote: String? {
+        guard let filesLeftOut else { return nil }
+        let verb = filesLeftOut.count == 1 ? "wasn’t" : "weren’t"
+        return "\(filesLeftOut.count) of \(filesLeftOut.total) files \(verb) added, because you "
+            + "stopped the import. The originals are where they were."
     }
 
     /// The scan path's `mutate`: runs `each` — `ingestEach` or `attachEach`,

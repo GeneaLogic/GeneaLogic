@@ -62,6 +62,10 @@ struct ArtifactInspector: View {
                 // on blur. They need the full record, so they wait for `detail` to load.
                 if let detail {
                     EditableArtifactFields(artifact: detail, primaryDate: primaryDate)
+                        // Another artifact's fields are other fields, so text still being
+                        // typed is saved, not overwritten, when an import selects what it
+                        // added (slice 97).
+                        .id(detail.uid)
                 }
 
                 EventsPlacesSection(
