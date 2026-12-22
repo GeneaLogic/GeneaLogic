@@ -322,7 +322,8 @@ extension Archive {
     }
 
     /// Where a summary's thumbnail file is on disk. Reads nothing: a list resolves every
-    /// visible row through this, so it must not touch the index.
+    /// visible row through this, so it must not touch the index. So it doesn't check for a
+    /// link either: ask `linkKind(at:)` before opening it (slice 98).
     public func url(of thumbnail: ArtifactSummary.ThumbnailFile) -> URL {
         rootURL.appendingPathComponent(thumbnail.path)
     }

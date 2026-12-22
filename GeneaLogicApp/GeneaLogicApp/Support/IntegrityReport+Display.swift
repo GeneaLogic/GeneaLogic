@@ -38,7 +38,9 @@ extension IntegrityReport.Issue {
         // reason and not `.duplicate`'s: the archive is not serving that record
         // at all, so this is data the user has lost sight of — the opposite of a
         // second copy of something they still have.
-        case .checksumMismatch, .missingFile, .sizeMismatch, .unreadableRecord, .misnamedRecord:
+        // A link (slice 98): the contents it stands for aren't in the archive.
+        case .checksumMismatch, .missingFile, .sizeMismatch, .linkedFile, .unreadableRecord,
+            .misnamedRecord:
             .corruption
         case .unreferencedFile: .stray
         case .interruptedWrite: .interrupted
@@ -58,6 +60,7 @@ extension IntegrityReport.Issue {
         case .missingFile: "Missing file"
         case .sizeMismatch: "Size mismatch"
         case .unreferencedFile: "Unreferenced file"
+        case .linkedFile: "Link, not a file"
         case .interruptedWrite: "Interrupted write"
         case .awaitingDelivery: "Still arriving"
         case .unreadableRecord(_, .undecodable): "Unreadable record"
@@ -78,6 +81,8 @@ extension IntegrityReport.Issue {
             Self.sizeDifference(expected: expected, actual: actual)
         case .unreferencedFile:
             "Present in an artifact folder but tracked by neither its record nor the manifest."
+        case .linkedFile(_, let kind, let target):
+            Self.linkDetail(kind: kind, target: target, isRecord: concernsRecord)
         case .interruptedWrite:
             "A write to this archive didn't finish. This file may simply be newer than the "
                 + "record of it — check it, then use Accept Current Contents."
@@ -120,6 +125,18 @@ extension IntegrityReport.Issue {
             return "Expected \(friendlyExpected), found \(friendlyActual)."
         }
         return "Expected \(expected.formatted()) bytes, found \(actual.formatted()) bytes."
+    }
+
+    /// What a link in a file's place means and what puts it right (slice 98). A record is
+    /// different: it is read through the link, and Replace… isn't offered for one.
+    static func linkDetail(kind: LinkKind, target: String?, isRecord: Bool) -> String {
+        let link = kind == .alias ? "An alias" : "A symbolic link"
+        let place = target.map { " to \($0)" } ?? ""
+        return isRecord
+            ? "\(link)\(place). GeneaLogic reads the record through it, and the next change to "
+                + "the record puts a real file here."
+            : "\(link)\(place), so the file's contents aren't in the archive. Use Replace… on "
+                + "the artifact's file, and choose the original."
     }
 
     /// SF Symbol for the row.

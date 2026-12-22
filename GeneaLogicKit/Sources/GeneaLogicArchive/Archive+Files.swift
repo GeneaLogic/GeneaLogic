@@ -22,7 +22,9 @@ extension Archive {
     ///   file is still stored — see the de-dup judgment call below.
     ///
     /// - Parameters:
-    ///   - sourceURL: A local file URL to copy in. Must be a readable regular file.
+    ///   - sourceURL: A local file URL to copy in. Must be a readable regular file, or a
+    ///     symbolic link or Finder alias to one: the **original** is copied, under its own
+    ///     name (slice 98).
     ///   - id: The artifact to attach the file to.
     ///   - role: The file's role (`preservation-master`, `access-copy`, …).
     ///   - extractor: An optional injected `MetadataExtractor` (§6.4). If
@@ -32,8 +34,8 @@ extension Archive {
     ///     field. See `EmbeddedMetadata.swift` for why nothing is persisted.
     ///   - limit: As `addArtifact`'s.
     /// - Returns: The created `FileEntry` plus extractor output / dedup info.
-    /// - Throws: `ArchiveError.artifactNotFound`, `.sourceFileNotReadable`, or
-    ///   filesystem/checksum errors.
+    /// - Throws: `ArchiveError.artifactNotFound`, `.sourceFileNotReadable`,
+    ///   `.linkNotFollowed`, or filesystem/checksum errors.
     @discardableResult
     public func attachFile(
         copyingFrom sourceURL: URL,
@@ -42,13 +44,7 @@ extension Archive {
         extractor: (any MetadataExtractor)? = nil,
         waitingUpTo limit: TimeInterval? = nil
     ) throws -> AttachedFile {
-        let fm = FileManager.default
-        var isDirectory: ObjCBool = false
-        guard fm.fileExists(atPath: sourceURL.path, isDirectory: &isDirectory),
-            !isDirectory.boolValue
-        else {
-            throw ArchiveError.sourceFileNotReadable(sourceURL)
-        }
+        let sourceURL = try Self.readableOriginal(of: sourceURL)
 
         return try withState(waitingUpTo: limit) { _, index in
             guard var artifact = try index.artifact(id), let slug = try index.slug(for: id) else {
@@ -143,18 +139,12 @@ extension Archive {
     /// - Returns: A `FileChange` (`.replaced`) capturing the prior content, for
     ///   `revert(_:)` (app-layer undo).
     /// - Throws: `ArchiveError.artifactNotFound`, `.fileNotFound`,
-    ///   `.sourceFileNotReadable`, or filesystem/checksum errors.
+    ///   `.sourceFileNotReadable`, `.linkNotFollowed`, or filesystem/checksum errors.
     @discardableResult
     public func replaceFile(_ fileID: FileID, in artifactID: ArtifactID, copyingFrom sourceURL: URL)
         throws -> FileChange
     {
-        let fm = FileManager.default
-        var isDirectory: ObjCBool = false
-        guard fm.fileExists(atPath: sourceURL.path, isDirectory: &isDirectory),
-            !isDirectory.boolValue
-        else {
-            throw ArchiveError.sourceFileNotReadable(sourceURL)
-        }
+        let sourceURL = try Self.readableOriginal(of: sourceURL)
         return try setFileContent(fileID, in: artifactID, copyingFrom: sourceURL, restoring: nil)
     }
 
@@ -201,7 +191,8 @@ extension Archive {
             // Move the bytes into the trash (atomic rename within the package) *before*
             // dropping the entry, so the detach can be reverted. If the file is already
             // gone, fall back to a record-only entry (restore re-adds without bytes).
-            if FileManager.default.fileExists(atPath: fileURL.path) {
+            // A link moves as itself, one with no target too (slice 98).
+            if FileLink.isPresent(fileURL) {
                 try TrashStore.stash(item: fileURL, uid: fileID.raw, entry: trashEntry, in: rootURL)
             } else {
                 try TrashStore.stashRecordOnly(uid: fileID.raw, entry: trashEntry, in: rootURL)
@@ -293,7 +284,7 @@ extension Archive {
 
             // Move the trashed bytes back into place (atomic rename within the package);
             // a record-only entry has no payload, so the entry restores without content.
-            if FileManager.default.fileExists(atPath: payload.path) {
+            if FileLink.isPresent(payload) {
                 try FileManager.default.moveItem(at: payload, to: destination)
                 WriteCheckpoint.reached("moved", at: destination)
                 // **And again now the bytes are back** (slice 66). The upsert reads
@@ -335,12 +326,13 @@ extension Archive {
             }
             return entries.compactMap { _, entry in
                 guard entry.kind == .file, let info = entry.file else { return nil }
+                let payload = TrashStore.payloadURL(uid: info.entry.uid.raw, in: rootURL)
                 return TrashedFile(
                     uid: info.entry.uid, originalName: info.entry.originalName,
                     artifactUID: info.artifactUID, artifactTitle: title(of: info),
                     deletedAt: entry.deletedAt,
-                    hasContent: FileManager.default.fileExists(
-                        atPath: TrashStore.payloadURL(uid: info.entry.uid.raw, in: rootURL).path))
+                    hasContent: FileManager.default.fileExists(atPath: payload.path)
+                        && Self.linkKind(at: payload) == nil)
             }
         }
     }
@@ -392,7 +384,8 @@ extension Archive {
 
     /// The on-disk URL of an attached file's bytes **inside the package** — for
     /// callers that need the actual file (preview, exporting a copy). Returns `nil`
-    /// if the artifact or file id is unknown (or the slug can't be resolved).
+    /// if the artifact or file id is unknown (or the slug can't be resolved), and when a
+    /// **link** is at its path (slice 98): the archive doesn't hold that file's contents.
     ///
     /// **Read-only.** The URL points inside the package; mutating it out-of-band
     /// desyncs `manifest.json`/the index and breaks `verifyIntegrity()` — change
@@ -409,8 +402,9 @@ extension Archive {
             else {
                 return nil
             }
-            return ArchiveLayout.artifactDirectory(in: rootURL, slug: slug)
+            let url = ArchiveLayout.artifactDirectory(in: rootURL, slug: slug)
                 .appendingPathComponent(entry.path)
+            return Self.linkKind(at: url) == nil ? url : nil
         }
     }
 
@@ -440,11 +434,14 @@ extension Archive {
 
         case .replaced(let fileID, let priorEntry, let stagedPriorContent):
             // Undo a replacement → restore the prior content + entry (staging the
-            // current content first, so redo can put it back).
+            // current content first, so redo can put it back). Where there was no
+            // content, only the entry comes back (slice 98).
             let redo = try setFileContent(
                 fileID, in: change.artifactID, copyingFrom: stagedPriorContent,
                 restoring: priorEntry)
-            try? FileManager.default.removeItem(at: stagedPriorContent)
+            if let stagedPriorContent {
+                try? FileManager.default.removeItem(at: stagedPriorContent)
+            }
             return redo
         }
     }
@@ -458,8 +455,11 @@ extension Archive {
     /// descriptive fields are refreshed from `sourceURL`; when it is supplied (a
     /// `revert`) the entry is restored to it verbatim, its path included unless
     /// another file has taken it since.
+    ///
+    /// `sourceURL` is `nil` only for a `revert` to an entry that had no contents: its
+    /// file was missing or a link, and is missing again (slice 98).
     private func setFileContent(
-        _ fileID: FileID, in artifactID: ArtifactID, copyingFrom sourceURL: URL,
+        _ fileID: FileID, in artifactID: ArtifactID, copyingFrom sourceURL: URL?,
         restoring entryOverride: FileEntry?
     ) throws -> FileChange {
         try withState { _, index in
@@ -485,7 +485,8 @@ extension Archive {
             // from the incoming name, exactly as `attachFile` derives it.
             let taken = artifact.files.map(\.path)
             let freshPath = Slug.makeUnique(
-                entryOverride?.path ?? Slug.sanitize(basename: sourceURL.lastPathComponent),
+                entryOverride?.path
+                    ?? Slug.sanitize(basename: sourceURL?.lastPathComponent ?? priorEntry.path),
                 against: taken)
             if Slug.isReserved(freshPath) {
                 throw ArchiveError.nameCollisionWithReserved(freshPath)
@@ -493,13 +494,17 @@ extension Archive {
             let destinationURL = artifactDirectory.appendingPathComponent(freshPath)
 
             // Stage the bytes being replaced (in-session undo), copy the new ones
-            // in beside them, and only then point the record at them.
-            let stagedPrior = try Self.stageBytes(of: priorURL)
-            try AtomicIO.copyFile(from: sourceURL, to: destinationURL)
+            // in beside them, and only then point the record at them. **Nothing to
+            // stage is not a failure** (#83): a missing file, or a link, is what
+            // Replace is there to repair. Bytes that are there and can't be read still
+            // refuse it.
+            let hasPrior = try !AtomicIO.isAbsent(priorURL) && Self.linkKind(at: priorURL) == nil
+            let stagedPrior = hasPrior ? try Self.stageBytes(of: priorURL) : nil
+            if let sourceURL { try AtomicIO.copyFile(from: sourceURL, to: destinationURL) }
 
             var entry = entryOverride ?? priorEntry
             entry.path = freshPath
-            if entryOverride == nil {
+            if entryOverride == nil, let sourceURL {
                 entry.originalName = sourceURL.lastPathComponent
                 entry.format = (sourceURL.pathExtension as NSString).uppercased
                 entry.byteLength = try fileSize(at: destinationURL)
@@ -520,6 +525,20 @@ extension Archive {
                 operation: .replaced(
                     fileID: fileID, priorEntry: priorEntry, stagedPriorContent: stagedPrior))
         }
+    }
+
+    /// The file to copy in for `url`: its original when it is a link (slice 98), and a
+    /// refusal unless that is a file.
+    private static func readableOriginal(of url: URL) throws -> URL {
+        let original = try originalFile(at: url)
+        var isDirectory: ObjCBool = false
+        guard
+            FileManager.default.fileExists(atPath: original.path, isDirectory: &isDirectory),
+            !isDirectory.boolValue
+        else {
+            throw ArchiveError.sourceFileNotReadable(url)
+        }
+        return original
     }
 
     /// Copies a file's bytes into a temporary staging area (outside the package),
@@ -564,7 +583,9 @@ public struct FileChange: Sendable {
         case removed(FileEntry)
         /// A file's content was replaced (`replaceFile`). `priorEntry` and
         /// `stagedPriorContent` capture what it was before. Reverting restores them.
-        case replaced(fileID: FileID, priorEntry: FileEntry, stagedPriorContent: URL)
+        /// `stagedPriorContent` is `nil` when there was no content: the file was missing
+        /// or a link, and reverting brings back the entry alone (slice 98).
+        case replaced(fileID: FileID, priorEntry: FileEntry, stagedPriorContent: URL?)
     }
 
     /// The artifact the change applies to.
@@ -593,7 +614,6 @@ public struct TrashedFile: Sendable, Equatable {
     /// ISO 8601 timestamp of deletion.
     public let deletedAt: String
     /// Whether its bytes are in the trash to show (slice 87): not a record-only entry,
-    /// whose bytes were already gone when it was detached. One `stat`, in the listing's
-    /// pass.
+    /// whose bytes were already gone when it was detached, nor a link (slice 98).
     public let hasContent: Bool
 }

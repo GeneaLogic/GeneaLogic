@@ -24,7 +24,9 @@ extension Archive {
             else { return [] }
             return artifact.files.compactMap { entry in
                 let url = payload.appendingPathComponent(entry.path)
-                guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+                guard FileManager.default.fileExists(atPath: url.path),
+                    Self.linkKind(at: url) == nil
+                else { return nil }
                 return TrashedFileContent(
                     uid: entry.uid, originalName: entry.originalName, url: url)
             }
@@ -40,7 +42,9 @@ extension Archive {
                 entry.kind == .file, let info = entry.file
             else { return nil }
             let url = TrashStore.payloadURL(uid: uid.raw, in: rootURL)
-            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            guard FileManager.default.fileExists(atPath: url.path),
+                Self.linkKind(at: url) == nil
+            else { return nil }
             return TrashedFileContent(
                 uid: info.entry.uid, originalName: info.entry.originalName, url: url)
         }

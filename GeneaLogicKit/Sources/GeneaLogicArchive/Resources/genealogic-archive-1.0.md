@@ -316,6 +316,14 @@ is `record.json` under case-folding + NFC. Either would name a file outside the 
 own: removing or moving it would take another artifact's file, or this artifact's
 record. The record holding it does not load and is reported as unreadable.
 
+**The file at `path` holds the contents, never a link to them.** A writer MUST store the
+bytes themselves, never a symbolic link or a macOS alias file: moving or deleting the
+original would otherwise lose the only copy, and the archive could not be carried to another
+machine. A reader MUST NOT read a payload file through either, since the link may lead
+anywhere on the reader's machine, and SHOULD report it as damage. The record still loads. An
+alias is a regular file starting with the 16 bytes `62 6F 6F 6B 00 00 00 00 6D 61 72 6B 00
+00 00 00` (`book` and `mark`, each followed by four zero bytes).
+
 ### 6.2 Person — `conclusions/persons/<uid>.json`
 
 A concluded person (GEDCOM X-aligned).

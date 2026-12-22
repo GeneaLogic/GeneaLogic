@@ -659,7 +659,9 @@ final class ArchiveIndex {
             .filter { $0.role == .transcript }
             .compactMap { file -> String? in
                 let url = artifactDirectory.appendingPathComponent(file.path)
-                guard let data = try? Data(contentsOf: url) else { return nil }
+                // A link's text isn't the archive's to search (slice 98).
+                guard Archive.linkKind(at: url) == nil, let data = try? Data(contentsOf: url)
+                else { return nil }
                 return String(data: data, encoding: .utf8)
             }
             .filter { !$0.isEmpty }

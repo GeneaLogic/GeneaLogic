@@ -290,6 +290,16 @@ public struct IntegrityReport: Sendable, Equatable {
         /// A file exists on disk inside the archive but is referenced by neither
         /// an artifact's `record.json` nor the manifest ("orphaned"/"extra" file).
         case unreferencedFile(path: String)
+        /// A symbolic link or a Finder alias is where a tracked file belongs (slice 98), so
+        /// the archive holds a pointer and not the contents. `target` is where it points,
+        /// when that can be told. The repair is `replaceFile`, with the original.
+        ///
+        /// Not `.missingFile`: the user sees something there. Never an alias where a record
+        /// belongs, which reads as damage and is reported as that. A **record** that is a
+        /// symbolic link is reported too, but still read, and the next write to it puts a
+        /// real file in its place; one with no target stays `.missingFile`, whose repair
+        /// is the preserved copy.
+        case linkedFile(path: String, kind: LinkKind, target: String?)
         /// An engine-authored file (a `record.json`, a `conclusions/**` record)
         /// whose contents don't match the manifest **on an archive that was
         /// opened with an unresolved `.index/dirty` sentinel** — some earlier
@@ -606,6 +616,7 @@ extension IntegrityReport.Issue {
         case .missingFile(let path): path
         case .sizeMismatch(let path, _, _): path
         case .unreferencedFile(let path): path
+        case .linkedFile(let path, _, _): path
         case .interruptedWrite(let path): path
         case .awaitingDelivery(let path): path
         case .unreadableRecord(let path, _): path
@@ -613,6 +624,9 @@ extension IntegrityReport.Issue {
         case .misnamedRecord(let path, _): path
         }
     }
+
+    /// Whether the finding is about a record rather than a payload file.
+    public var concernsRecord: Bool { ArchiveLayout.isEngineAuthored(relativePath: path) }
 
     /// Whether `Archive.rebaseline()` would resolve this finding. See
     /// `IntegrityReport.rebaselinableIssues`.
@@ -641,7 +655,9 @@ extension IntegrityReport.Issue {
         // is a difference between recorded and actual bytes — so there is nothing
         // for a rebaseline to bless, and the remedy is the user's: look at the
         // copy, then delete it.
-        case .missingFile, .unreferencedFile, .unreadableRecord, .awaitingDelivery,
+        //
+        // A link's contents aren't in the archive to accept.
+        case .missingFile, .unreferencedFile, .linkedFile, .unreadableRecord, .awaitingDelivery,
             .conflictingCopy, .misnamedRecord:
             false
         }

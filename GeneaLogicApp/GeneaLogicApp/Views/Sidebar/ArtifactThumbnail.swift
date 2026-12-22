@@ -159,15 +159,16 @@ nonisolated final class ThumbnailLoader: Sendable {
     }
 
     /// The file's checksum, size and modification date, if it is here, not dataless and
-    /// the recorded length; `nil` when it must keep its symbol.
+    /// the recorded length; `nil` when it must keep its symbol. A link keeps it too: its
+    /// original isn't the archive's to draw (slice 98).
     private static func identity(of file: ArtifactSummary.ThumbnailFile, at url: URL) -> String? {
         var st = stat()
         let found = url.withUnsafeFileSystemRepresentation { path in
             path.map { stat($0, &st) == 0 } ?? false
         }
-        guard found, !Archive.isDataless(st), Int64(st.st_size) == file.byteLength else {
-            return nil
-        }
+        guard found, !Archive.isDataless(st), Int64(st.st_size) == file.byteLength,
+            Archive.linkKind(at: url) == nil
+        else { return nil }
         return "\(file.sha256) \(st.st_size) \(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec)"
     }
 

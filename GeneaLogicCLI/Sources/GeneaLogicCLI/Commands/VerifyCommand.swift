@@ -207,6 +207,14 @@ struct VerifyCommand: ArchiveSubcommand {
             return "size-mismatch\t\(path)\texpected=\(expected) actual=\(actual)"
         case .unreferencedFile(let path):
             return "unreferenced-file\t\(path)"
+        case .linkedFile(let path, let kind, let target):
+            let link =
+                (kind == .alias ? "an alias" : "a symbolic link")
+                + (target.map { " to \($0)" } ?? "")
+            return "linked-file\t\(path)\t\(link); "
+                + (issue.concernsRecord
+                    ? "the next change to this record replaces it with a real file"
+                    : "run `genea replace-file` with the original to store its contents")
         case .interruptedWrite(let path):
             return
                 "interrupted-write\t\(path)\ta write died before the manifest was updated; "

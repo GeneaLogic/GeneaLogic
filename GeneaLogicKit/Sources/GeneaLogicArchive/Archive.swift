@@ -1003,7 +1003,9 @@ public final class Archive: @unchecked Sendable {
     /// size and mtime. Caller holds `lock`.
     private func probeContestLocked(_ entry: ManifestEntry) -> Bool {
         let url = rootURL.appendingPathComponent(entry.path)
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+        // Both of the file the hash reads, when the record is a symbolic link (slice 98).
+        let path = url.resolvingSymlinksInPath().path
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
             let size = (attributes[.size] as? NSNumber)?.int64Value, size == entry.byteLength
         else { return false }
         let modified = (attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
@@ -1743,10 +1745,11 @@ public final class Archive: @unchecked Sendable {
         for entry in manifest.files {
             let covered = coverage.covers(entry)
             let url = rootURL.appendingPathComponent(entry.path)
-            guard
-                let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size]
-                    as? NSNumber
-            else {
+            // A link where a payload belongs is no file (slice 98), and is never hashed.
+            let isLinkedPayload =
+                !ArchiveLayout.isEngineAuthored(relativePath: entry.path)
+                && FileLink.isSymbolicLink(url)
+            guard !isLinkedPayload, let size = FileLink.contentLength(url) else {
                 if !covered && evidence.explains(entry, actualSHA256: nil) {
                     residue[entry.path] = .some(nil)
                 }
@@ -1756,7 +1759,7 @@ public final class Archive: @unchecked Sendable {
             // A payload whose sidecar agrees with the manifest cannot be residue,
             // whatever its bytes say — skip the hash of what may be a large file.
             guard authored || evidence.sidecarEntries[entry.path] != entry else { continue }
-            if !covered, authored, size.int64Value != entry.byteLength {
+            if !covered, authored, size != entry.byteLength {
                 residue[entry.path] = .some(nil)
                 continue
             }
@@ -1914,7 +1917,8 @@ public final class Archive: @unchecked Sendable {
         try refuseToOverwriteDriftedRecord(at: path, url: url)
         authoredRemovals.insert(path)
         IndexDirtyMarker.journalRemoval(of: path, in: rootURL)
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        // The link itself, when it is one: `fileExists` would ask about its target.
+        guard FileLink.isPresent(url) else { return }
         try FileManager.default.removeItem(at: url)
         WriteCheckpoint.reached("unlinked", at: url)
     }
@@ -2657,10 +2661,9 @@ public final class Archive: @unchecked Sendable {
     private func mintEntry(at path: String) -> ManifestEntry? {
         let url = rootURL.appendingPathComponent(path)
         guard let sha256 = try? Checksum.sha256Hex(ofFileAt: url),
-            let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size]
-                as? NSNumber
+            let size = FileLink.contentLength(url)
         else { return nil }
-        return ManifestEntry(path: path, sha256: sha256, byteLength: size.int64Value)
+        return ManifestEntry(path: path, sha256: sha256, byteLength: size)
     }
 
     /// Every path the engine authors, named from the index rather than by walking

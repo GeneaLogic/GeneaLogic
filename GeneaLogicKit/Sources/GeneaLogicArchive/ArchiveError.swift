@@ -91,6 +91,12 @@ public enum ArchiveError: Error, Equatable, CustomStringConvertible {
     /// regular file.
     case sourceFileNotReadable(URL)
 
+    /// The source for `attachFile`/`replaceFile` is a symbolic link or an alias, and its
+    /// original can't be added (slice 98). **Nothing was written**: storing the link
+    /// would leave the archive holding a pointer. `original` is the original's name, when
+    /// it could be told.
+    case linkNotFollowed(URL, kind: LinkKind, original: String?, reason: LinkRefusal)
+
     /// A sanitized candidate name still collided with a reserved name
     /// (`record.json`/`manifest.json`) after disambiguation — should not happen
     /// in practice (disambiguation always finds a free name), but guards against
@@ -280,6 +286,25 @@ public enum ArchiveError: Error, Equatable, CustomStringConvertible {
             return "Cannot merge person \(id.raw) into itself."
         case .sourceFileNotReadable(let url):
             return "Cannot read source file at \(url.path)."
+        case .linkNotFollowed(let url, let kind, let original, let reason):
+            let link =
+                "“\(url.lastPathComponent)” is "
+                + (kind == .alias ? "an alias" : "a symbolic link")
+            let name = original.map { ", “\($0)”" } ?? ""
+            switch reason {
+            case .originalNotFound:
+                return
+                    "\(link), and its original\(name.isEmpty ? "" : name + ",") can't be found. It may have been moved "
+                    + "or deleted, or be on a disk that isn't connected."
+            case .originalIsFolder:
+                return "\(link) to a folder\(name). Only files can be added."
+            case .notPermitted:
+                return
+                    "\(link), and GeneaLogic doesn't have permission to open the "
+                    + "original\(name)."
+            case .aliasUnsupported:
+                return "\(link), which only macOS can follow. Add the original instead."
+            }
         case .nameCollisionWithReserved(let name):
             return "Generated name '\(name)' collides with a reserved name."
         case .pathOutsideFolder(let value):

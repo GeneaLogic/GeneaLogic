@@ -4765,6 +4765,28 @@ been two slices.
   hangs for the same reason once the answer is `.terminateLater`: whatever updates the app
   (#68) must quit from an event. **For #138:** `FileBatch` counts an import and can stop it
   between files; scans have none, since their pages exist nowhere else.
+- **98 — A link is not the file** (engine, app and CLI; **format rule**, spec §6.1.1; #122,
+  #83). `attachFile` copied a symbolic link or a Finder alias as it was, so the archive held a
+  pointer and Verify called it intact. **The invariant:** a payload is contents. Adding a link
+  stores its original, under the original's name, or is refused before anything is written
+  (`Archive.originalFile(at:)`); a link already there counts as no file, so `fileURL(of:in:)`
+  gives none, nothing reads through it, and Verify reports `.linkedFile`. Every rule is the
+  engine's; the app and `genea` word it. **A record that is a symbolic link is reported but
+  still read**, and the next write replaces it. **An alias can't be told by `stat`:** it is a
+  regular file whose size and hash match its own record, so only its first 16 bytes give it
+  away. The Finder flag isn't used, since git and some sync services drop it, and
+  `URL(resolvingAliasFileAt:)` goes by that flag and answers a flagless alias with itself;
+  `URL.bookmarkData(withContentsOf:)` doesn't. So the sweep on open, which never reads,
+  finds symbolic links only, and `ThumbnailFile`'s URL isn't checked where it is built: the
+  loader asks. **The sandbox grants a dropped link and not its original,** of either kind,
+  and a file panel should grant both, hence the refusal's advice. **Replace stages nothing for
+  a missing file or a link** (#83); undoing it brings back the entry alone. **Gotcha:**
+  `fileExists` follows a link, so Detach left one with no target behind as a stray; code that
+  moves or removes what is at a path asks `FileLink.isPresent`. **From `/code-review`:**
+  `linkKind(at:)` leaves a file iCloud has evicted unread and says it is no link, which is
+  right for a check and wrong for an add, so adding reads it; and a record that is a symbolic
+  link is sized through the link everywhere (`contentLength`), or accepting its contents
+  recorded the link's length beside the target's hash.
 
 ## Carryovers and parked work
 

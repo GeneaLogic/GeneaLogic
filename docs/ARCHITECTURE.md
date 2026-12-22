@@ -377,6 +377,12 @@ the rules.
   back), and builds the destination only if, as a path, it lands exactly where asked
   (the check is lexical: it doesn't see a symbolic link already on disk). `originalName` comes from records
   written elsewhere, so any consumer that turns it into a path goes through it.
+- **A payload is contents, never a link** (slice 98). Adding a symbolic link or a Finder
+  alias stores its original, under the original's name, or is refused
+  (`Archive.originalFile(at:)`). A link already in an archive counts as no file:
+  `fileURL(of:in:)` gives none, nothing reads through it, and `verifyIntegrity()` reports
+  `.linkedFile`. `Archive.linkKind(at:)` is the one test for it. A server that adds files
+  unpacked from an upload must refuse links itself, since `attachFile` follows them.
 - **No silent overwrite.** Disambiguation is deterministic (`-2`, `-3`, … or a short
   content hash). Replacing an existing file happens only when the app explicitly
   targets that file by its `uid`.

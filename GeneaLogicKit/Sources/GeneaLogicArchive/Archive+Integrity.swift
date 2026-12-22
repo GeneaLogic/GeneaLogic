@@ -149,8 +149,9 @@ extension Archive {
         /// disk because a change is still arriving from another machine. Hosts
         /// must not fold it into a damage headline — see `FileDamageSummary`.
         ///
-        /// Only ever `.missingFile` and `.sizeMismatch` — the two `verifyIntegrity()`
-        /// kinds reachable without reading a byte, so no host's switch changes.
+        /// Otherwise only `.missingFile`, `.sizeMismatch` and, for a symbolic link,
+        /// `.linkedFile` (slice 98): the `verifyIntegrity()` kinds reachable without
+        /// reading a byte. **An alias isn't found here**, because telling one takes a read.
         ///
         /// **These are certain, and so are stated without hedging.** The weak half
         /// of this sweep is its silence, not its findings: the manifest says 700319
@@ -290,8 +291,9 @@ extension Archive {
         for entry in manifestSnapshot.files {
             let fileURL = rootURL.appendingPathComponent(entry.path)
 
+            let link = Self.linkInPlace(of: entry, at: fileURL)
             var st = stat()
-            guard
+            guard link == nil,
                 fileURL.withUnsafeFileSystemRepresentation({ path in
                     path.map { stat($0, &st) == 0 } ?? false
                 })
@@ -302,7 +304,7 @@ extension Archive {
                 } else if evidence?.explains(entry, actualSHA256: nil) == true {
                     issues.append(.interruptedWrite(path: entry.path))
                 } else {
-                    issues.append(.missingFile(path: entry.path))
+                    issues.append(link ?? .missingFile(path: entry.path))
                 }
                 continue
             }
@@ -372,6 +374,23 @@ extension Archive {
             issues: issues,
             checkedFileCount: manifestSnapshot.files.count,
             datalessFileCount: dataless)
+    }
+
+    /// The finding for a symbolic link where `entry`'s file belongs, or `nil` when there
+    /// isn't one, or `entry` is a record: those are read through a link (slice 98).
+    private static func linkInPlace(
+        of entry: ManifestEntry, at url: URL
+    ) -> IntegrityReport.Issue? {
+        guard !ArchiveLayout.isEngineAuthored(relativePath: entry.path),
+            FileLink.isSymbolicLink(url)
+        else { return nil }
+        return linkedFile(entry.path, at: url, kind: .symbolicLink)
+    }
+
+    private static func linkedFile(
+        _ path: String, at url: URL, kind: LinkKind
+    ) -> IntegrityReport.Issue {
+        .linkedFile(path: path, kind: kind, target: FileLink.target(of: url, kind: kind))
     }
 
     // MARK: - Are this file's bytes on this machine?
@@ -541,8 +560,10 @@ extension Archive {
 
             let fileURL = rootURL.appendingPathComponent(entry.path)
 
+            let link = Self.linkInPlace(of: entry, at: fileURL)
             var isDirectory: ObjCBool = false
-            guard fm.fileExists(atPath: fileURL.path, isDirectory: &isDirectory),
+            guard link == nil,
+                fm.fileExists(atPath: fileURL.path, isDirectory: &isDirectory),
                 !isDirectory.boolValue
             else {
                 // A record named by a manifest that arrived ahead of it is not a
@@ -555,17 +576,21 @@ extension Archive {
                 } else if evidence?.explains(entry, actualSHA256: nil) == true {
                     issues.append(.interruptedWrite(path: entry.path))
                 } else {
-                    issues.append(.missingFile(path: entry.path))
+                    issues.append(link ?? .missingFile(path: entry.path))
                 }
                 continue
+            }
+
+            // Still a symbolic link: a record's, since a payload's stopped above. It is
+            // reported and then checked through, as every read of it goes (slice 98).
+            if FileLink.isSymbolicLink(fileURL) {
+                issues.append(Self.linkedFile(entry.path, at: fileURL, kind: .symbolicLink))
             }
 
             var mismatches: [IntegrityReport.Issue] = []
             var actualSHA256: String?
             var sizeMoved = false
-            if let attributes = try? fm.attributesOfItem(atPath: fileURL.path),
-                let size = (attributes[.size] as? NSNumber)?.int64Value,
-                size != entry.byteLength
+            if let size = FileLink.contentLength(fileURL), size != entry.byteLength
             {
                 sizeMoved = true
                 mismatches.append(
@@ -656,6 +681,16 @@ extension Archive {
                 issues.append(.interruptedWrite(path: entry.path))
             } else if delivery.covers(entry), !mismatches.isEmpty {
                 issues.append(.awaitingDelivery(path: entry.path))
+            } else if actualSHA256 != nil,
+                !ArchiveLayout.isEngineAuthored(relativePath: entry.path),
+                Self.linkKind(at: fileURL) == .alias
+            {
+                // **An alias matches its own record**: it was stored as the file, so its
+                // size and hash are the recorded ones and only its bytes give it away
+                // (slice 98). Asked once the pass has read the file, so it downloads
+                // nothing the pass didn't. A record that is an alias can't be read at all,
+                // so it stays a mismatch and an unreadable record, whose repair is Restore.
+                issues.append(Self.linkedFile(entry.path, at: fileURL, kind: .alias))
             } else {
                 issues.append(contentsOf: mismatches)
             }
@@ -1165,10 +1200,7 @@ extension Archive {
     /// reproduces is two versions of one record that very often agree on length.
     private func fileMatches(_ entry: ManifestEntry) -> Bool {
         let url = rootURL.appendingPathComponent(entry.path)
-        guard
-            let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size]
-                as? NSNumber, size.int64Value == entry.byteLength
-        else { return false }
+        guard FileLink.contentLength(url) == entry.byteLength else { return false }
         return (try? Checksum.sha256Hex(ofFileAt: url)) == entry.sha256
     }
 
