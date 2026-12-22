@@ -276,7 +276,7 @@ extension ArchiveModel {
     /// The name and the id come from a record that may have been written elsewhere, so
     /// each is reduced to one path component, and nothing is removed or written unless
     /// the destination is inside `GeneaLogicPreview/` (slice 90, #113). A source that is
-    /// a symbolic link is refused: copied, it would still be a link, and the app handed it
+    /// a symbolic link or an alias is refused: copied, it would still be a link, and the app handed it
     /// would edit whatever it points at.
     func temporaryCopy(of source: URL, id: FileID, originalName: String) -> URL? {
         let folder = FileManager.default.temporaryDirectory
@@ -290,7 +290,7 @@ extension ArchiveModel {
             actionError = "Couldn't make a copy of “\(name).”"
             return nil
         }
-        if (try? source.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+        if Archive.linkKind(at: source) != nil {
             actionError =
                 "“\(name)” is a link to another file, so it can't be opened from the archive."
             return nil
@@ -732,6 +732,9 @@ extension ArchiveModel {
             // undo, and an empty artifact sat in the archive with no ⌘Z.
             var added: ArtifactID?
             do {
+                // Before the artifact: a link that can't be followed must not leave an
+                // empty one behind (slice 98). The title is the original's too.
+                let url = try Archive.originalFile(at: url)
                 let title = url.deletingPathExtension().lastPathComponent
                 let artifact = try archive.addArtifact(
                     // **No source tier.** Ingest cannot know the genre of a file that

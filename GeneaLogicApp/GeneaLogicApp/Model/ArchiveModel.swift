@@ -510,6 +510,12 @@ final class ArchiveModel {
     /// has a friendly `description`; other errors fall back to `String(describing:)`.
     func describe(_ error: Error) -> String {
         if let archiveError = error as? ArchiveError {
+            // The sandbox gives a drop the link and not its original, and a file panel both
+            // (slice 98), so only the app can say what to do about it.
+            if case .linkNotFollowed(_, let kind, _, .notPermitted) = archiveError {
+                return archiveError.description + " Drag in the original instead, or choose the "
+                    + (kind == .alias ? "alias" : "link") + " with Add Artifact…."
+            }
             return archiveError.description
         }
         return String(describing: error)

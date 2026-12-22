@@ -81,15 +81,16 @@ which stands in for a drop:
 - One helper says what is at a path: contents, a link, or nothing. The checks, the reads,
   Attach, Replace, Detach, Restore and the crash recovery in `.trash/` all use it. It never
   reads a file that isn't downloaded, and Verify lists those as not checked, as now.
-- A link to a folder, to nothing, or to a volume that isn't mounted is refused, saying which.
-  On Linux an alias is refused, since it can't be followed.
+- A link to a folder is refused, and so is one whose original can't be found: moved, deleted
+  or on a disk that isn't connected, which macOS doesn't tell apart. On Linux an alias is refused, since it can't be followed.
 - `FileChange.replaced`'s `stagedPriorContent` becomes optional. Only a missing file or a
   link skips the staging; any other failure to read the old bytes still refuses the Replace.
 - Move to Trash moves the link itself, never its original, and Restore puts it back.
 - A delivery or an interrupted write explains a symbolic link just as it explains a missing
   file.
 - **Verify reports a link at any tracked path,** records included. A symbolic link to a record
-  is still read, and the next edit replaces it with a real file.
+  is still read, and the next edit replaces it with a real file. One with no target stays a
+  missing record, which already offers Restore.
 - Verify's path for a stray link with no target is relative. Today it can be absolute.
 - The index isn't rebuilt: text already read through a link stays searchable on this Mac
   until that artifact is next edited or the index is rebuilt.

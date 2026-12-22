@@ -1743,7 +1743,11 @@ public final class Archive: @unchecked Sendable {
         for entry in manifest.files {
             let covered = coverage.covers(entry)
             let url = rootURL.appendingPathComponent(entry.path)
-            guard
+            // A link where a payload belongs is no file (slice 98), and is never hashed.
+            let isLinkedPayload =
+                !ArchiveLayout.isEngineAuthored(relativePath: entry.path)
+                && FileLink.isSymbolicLink(url)
+            guard !isLinkedPayload,
                 let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size]
                     as? NSNumber
             else {
@@ -1914,7 +1918,8 @@ public final class Archive: @unchecked Sendable {
         try refuseToOverwriteDriftedRecord(at: path, url: url)
         authoredRemovals.insert(path)
         IndexDirtyMarker.journalRemoval(of: path, in: rootURL)
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        // The link itself, when it is one: `fileExists` would ask about its target.
+        guard FileLink.isPresent(url) else { return }
         try FileManager.default.removeItem(at: url)
         WriteCheckpoint.reached("unlinked", at: url)
     }

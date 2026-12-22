@@ -734,4 +734,39 @@ import Testing
         #expect(minted != otto, "p2 is still named by the edge that outlived its mention")
         #expect(minted == "p3")
     }
+
+    // MARK: - Links (slice 98)
+
+    /// Attaching a link stores its original; a link already in the archive is a finding
+    /// that names where it points and the command that repairs it.
+    @Test func aLinkIsFollowedWhenAttachedAndReportedWhenFound() throws {
+        let root = TestSupport.makeTempDirectory()
+        let archive = try Archive.create(at: root.appendingPathComponent("A.genea"))
+        let path = root.appendingPathComponent("A.genea").path
+        let artifact = try archive.addArtifact(ArtifactDraft(title: "Letter", mediaType: .image)).uid
+        let original = try TestSupport.makeSourceFile(named: "letter.txt", contents: "words")
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(
+            atPath: link.path, withDestinationPath: original.path)
+
+        let attached = CollectingOutput()
+        try AttachCommand.parse([path, "--artifact", artifact.raw, "--file", link.path])
+            .run(stdout: attached, stderr: CollectingOutput())
+        #expect(attached.allLines.first?.hasSuffix("\tletter.txt") == true)
+
+        let stored = root.appendingPathComponent("A.genea/artifacts/letter/letter.txt")
+        #expect(try Data(contentsOf: stored) == Data("words".utf8))
+        try FileManager.default.removeItem(at: stored)
+        try FileManager.default.createSymbolicLink(
+            atPath: stored.path, withDestinationPath: original.path)
+
+        let verified = CollectingOutput()
+        #expect(throws: ExitCode.self) {
+            try VerifyCommand.parse([path]).run(stdout: verified, stderr: CollectingOutput())
+        }
+        #expect(
+            verified.text.contains(
+                "linked-file\tartifacts/letter/letter.txt\ta symbolic link to \(original.path); "
+                    + "run `genea replace-file`"))
+    }
 }

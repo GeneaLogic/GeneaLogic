@@ -41,6 +41,7 @@ import Testing
             .missingFile(path: "p"),
             .sizeMismatch(path: "p", expected: 1, actual: 2),
             .unreferencedFile(path: "p"),
+            .linkedFile(path: "p", kind: .alias, target: nil),
             .interruptedWrite(path: "p"),
             .awaitingDelivery(path: "p"),
             .unreadableRecord(path: "p", reason: .undecodable),

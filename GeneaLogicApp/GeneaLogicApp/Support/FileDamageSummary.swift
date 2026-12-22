@@ -42,7 +42,9 @@ struct FileDamageSummary: Equatable {
         var paths: [String] = []
         for issue in report.issues {
             switch issue {
-            case .missingFile(let path):
+            case .missingFile(let path), .linkedFile(let path, _, _):
+                // A link counts as missing (slice 98): the file it stands for isn't in the
+                // archive. Verify is where it is called a link.
                 missing += 1
                 paths.append(path)
             case .sizeMismatch(let path, _, _):

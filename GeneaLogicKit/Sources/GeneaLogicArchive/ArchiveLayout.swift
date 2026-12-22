@@ -45,7 +45,7 @@ enum ArchiveLayout {
     /// Decoding already refuses a record holding such a value; this is there so a later
     /// change to decoding can't quietly reopen it. Reads rely on decoding alone. The
     /// check is lexical, like `LocalFileName.url(in:components:)`, so it doesn't see a
-    /// symbolic link (#122).
+    /// symbolic link: that is `Archive.linkKind(at:)`'s (slice 98).
     static func contained(in folder: URL, _ components: String...) throws -> URL {
         var result = folder
         for component in components {
@@ -292,6 +292,13 @@ enum ArchiveLayout {
             var relative = String(path.dropFirst(rootPath.count))
             if relative.hasPrefix("/") { relative.removeFirst() }
             return relative
+        }
+        // Standardizing drops `/private` only from a path that exists, so a link with no
+        // target keeps it while the root loses it (slice 98). Its folder does exist.
+        let folder = url.deletingLastPathComponent().standardizedFileURL.path
+        if folder == rootPath { return url.lastPathComponent }
+        if folder.hasPrefix(rootPath + "/") {
+            return folder.dropFirst(rootPath.count + 1) + "/" + url.lastPathComponent
         }
         return path
     }

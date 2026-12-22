@@ -226,7 +226,7 @@ enum TrashStore {
             guard !name.hasPrefix(".") else { continue }
             let uid = name
             let payload = payloadURL(uid: uid, in: root)
-            let hasPayload = fm.fileExists(atPath: payload.path)
+            let hasPayload = FileLink.isPresent(payload)
             guard let entry = entry(uid: uid, in: root) else {
                 if !hasPayload { try? purge(uid: uid, in: root) }
                 continue
@@ -249,7 +249,7 @@ enum TrashStore {
                         let destination = try? ArchiveLayout.contained(
                             in: ArchiveLayout.artifactDirectory(in: root, slug: slug),
                             claimed.path),
-                        !fm.fileExists(atPath: destination.path),
+                        !FileLink.isPresent(destination),
                         (try? fm.moveItem(at: payload, to: destination)) != nil
                     else { continue }
                     WriteCheckpoint.reached("moved", at: destination)
