@@ -166,9 +166,27 @@ extension ArchiveModel {
         /// via the per-file menu (slice 32 — a sensible default in all cases plus
         /// a way to change it later, rather than an inconsistent pre-pick).
         case attach(to: ArtifactID)
-        /// The first picked file replaces the content of an existing file entry
-        /// (any extra selection is ignored — replace targets one file).
+        /// The picked file replaces the content of an existing file entry.
         case replace(fileID: FileID, artifactID: ArtifactID)
+
+        /// The file panel's default button: what choosing does, since none of these opens
+        /// the file (slice 100, #55).
+        var confirmationLabel: String {
+            switch self {
+            case .addMedia: "Add to Archive"
+            case .attach: "Attach"
+            case .replace: "Replace"
+            }
+        }
+
+        /// Whether the panel takes several files. Replace targets one, and used to ignore
+        /// the rest in silence (slice 100).
+        var allowsMultipleSelection: Bool {
+            switch self {
+            case .addMedia, .attach: true
+            case .replace: false
+            }
+        }
     }
 
     /// The role every newly added file gets — new-artifact ingest and
