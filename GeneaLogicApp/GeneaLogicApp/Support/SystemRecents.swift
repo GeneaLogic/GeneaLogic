@@ -16,6 +16,12 @@ protocol SystemRecents {
     func note(_ url: URL)
     /// Empties this app's list (Clear Menu). Apple ▸ Recent Items keeps its entries.
     func clear()
+    /// Gives the app access to the archives in its list, until it quits (slice 100, #89).
+    ///
+    /// Apple ▸ Recent Items runs in the frontmost app, and macOS opens the chosen archive on
+    /// that app's behalf. So with GeneaLogic in front, one it had no access to was refused
+    /// before the app was told anything: no window, no error.
+    func reach()
 }
 
 /// The real list. Choosing from it arrives as an ordinary open
@@ -30,5 +36,13 @@ struct SharedSystemRecents: SystemRecents {
 
     func clear() {
         controller.clearRecentDocuments(nil)
+    }
+
+    /// AppKit's bookmarks extend the sandbox when they are resolved, and reading the list
+    /// resolves them. An app with AppKit's own Open Recent menu gets this as the menu fills;
+    /// this app has its own (slice 85b), so nothing read the list. An archive on a drive that
+    /// isn't connected is left out, and the drive isn't mounted.
+    func reach() {
+        _ = controller.recentDocumentURLs
     }
 }

@@ -51,4 +51,5 @@ nonisolated enum UITestLaunch {
 struct NoSystemRecents: SystemRecents {
     func note(_ url: URL) {}
     func clear() {}
+    func reach() {}
 }

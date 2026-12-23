@@ -120,6 +120,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // untested, and the tab bar's + opens a window with no archive.
         NSWindow.allowsAutomaticWindowTabbing = false
 
+        // Now, and whenever a window's access ends (slice 100, #89).
+        ArchiveBookmarks.shared.reachSystemRecents()
+        ArchiveAccessStore.shared.accessDidEnd = { ArchiveBookmarks.shared.reachSystemRecents() }
+
         DispatchQueue.main.async { ArchiveOpenCoordinator.shared.launchDidFinish() }
         if UITestLaunch.isActive { openUITestSample() }
     }

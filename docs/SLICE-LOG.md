@@ -4807,6 +4807,22 @@ been two slices.
   real archive. **Gotcha for hand-tests:** the sample's 1915 census line scores 29 against Fay
   under any name, because "Russia" conflicts with "Kutno, Poland".
 
+- **100 — Recent Items open, and panels say what they do** (app; no format change). #89, #55.
+  **The cause of #89 was not the issue's guess:** Apple ▸ Recent Items runs in the frontmost
+  app, and macOS opens the chosen archive on its behalf, so a sandboxed app without access to
+  it is refused (`permErr`) before it is told anything. No `NSDocumentController` override is
+  ever asked. **Decided:** read `NSDocumentController.recentDocumentURLs` at launch and again
+  when a window's access ends (`SystemRecents.reach`). Resolving AppKit's own bookmarks
+  extends the sandbox until quit; an app with AppKit's Open Recent menu gets that for free,
+  and 85b's own menu had lost it. The rejected alternative was turning the app's bookmarks on
+  while a menu is open. The shared file panel's button and selection follow `ImportMode`:
+  Replace… took several files and used the first. **The invariant:** the system's list is
+  read for the access it brings, never for what the app's menus show. **Gotchas:** an archive
+  opened from Finder or with `open` stays reachable until the app quits, so two hand-tests of
+  the unfixed app passed and #89 was nearly closed; test Recent Items from a fresh launch. The
+  answer was in the system's log, not the app's: `sharedfilelistd` and `CoreServicesUIAgent`.
+  No unit test covers the access itself, since a test build relaxes the sandbox.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

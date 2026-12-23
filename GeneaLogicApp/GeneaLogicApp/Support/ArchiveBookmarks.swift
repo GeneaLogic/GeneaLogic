@@ -129,6 +129,12 @@ final class ArchiveBookmarks {
         systemRecents.note(url)
     }
 
+    /// Makes the archives in the system's list reachable, so choosing one from
+    /// Apple ▸ Recent Items opens it (`SystemRecents.reach`).
+    func reachSystemRecents() {
+        systemRecents.reach()
+    }
+
     /// Front-inserts `key` into the recents list, de-duplicated and capped.
     private func moveToFront(_ key: String) {
         var paths = recents

@@ -16,23 +16,31 @@ hand-test). Step 3 of ROADMAP's order for the rest of `0.1`; #89 is the last of 
 
 **Layer.** App only. No format, engine or CLI change.
 
-**Measured** with a throwaway SwiftUI app on this Mac:
+**Cause of #89** *(found in the build; the issue's guess was wrong)*. The Apple menu runs in
+the frontmost app, and macOS opens the chosen archive on that app's behalf. GeneaLogic is
+sandboxed, and has access only to the archives it has open. For any other, macOS refuses
+before the app is told anything ("the calling process does not have sandbox access at its
+location", `permErr`). So an `NSDocumentController` subclass would never be asked.
 
-- An `NSDocumentController` subclass made in `applicationWillFinishLaunching` does become
-  the shared one, so the issue's likely fix can be installed.
-- **The issue's reason for the bug is not confirmed.** An open-document event sent from
-  inside the app reached `application(_:open:)`, as one from Finder does. So the Apple menu
-  must use another route, and nothing yet shows that a subclass is on it.
+**Measured** with small sandboxed apps, asking macOS for the same kind of open:
+
+- Reading `NSDocumentController.recentDocumentURLs` gives the app access to every document in
+  its own list, read and write, until it quits. The open was refused with that error before the
+  read, and went through after it. GeneaLogic adds to that list but never read it, because
+  File ▸ Open Recent is its own menu (85b).
+- A document opened through the app's own bookmark and then closed is out of reach again,
+  until the list is read again.
+- One on a disconnected drive is left out, and the drive isn't mounted. A read of one or two
+  documents took 5 to 20 ms.
 
 ## Design forks
 
-1. **Find the route before fixing it** *(agreed)*. The first step is a temporary build
-   with a logging subclass, and one real choice from the Apple menu. If the subclass is
-   asked to open the archive, it stays, and passes the URL to the same code as
-   `application(_:open:)`. If it isn't, the log says what is, and **the fix comes back to
-   be agreed**. A fix that needs AppKit's private methods is not taken: #89 is then parked
-   with what was found. *The alternative:* build the subclass now and learn in the hand-test
-   whether it works.
+1. **Read the system's list at launch, and again when a window's access ends** *(agreed
+   2026-12-23)*. The app then keeps access to its recent archives until it quits, not only
+   while each is open. The user has opened every one of them with it before. *The
+   alternatives:* turn the app's own bookmarks on while a menu is open, which keeps access for
+   less time but is more to get wrong; or the subclass this fork first proposed to try, which
+   can't work.
 2. **The buttons say Add to Archive, Attach and Replace** *(agreed)*, set from
    `ImportMode` with `fileDialogConfirmationLabel`. The panels that open an archive keep
    Open. *The alternative:* plain Add for the first, which is shorter but doesn't say where.
@@ -41,12 +49,9 @@ hand-test). Step 3 of ROADMAP's order for the rest of `0.1`; #89 is the last of 
 
 ## Details
 
-- One function takes an open from the system, whichever way it arrives: `acquire` on the
-  **original** URL, whose sandbox access canonicalizing would lose, then
-  `ArchiveOpenCoordinator.open`. The delegate and the subclass both call it.
-- The subclass overrides opening only. It reports back no document and an error AppKit
-  doesn't show, so there is no alert beside the archive's window. It keeps the system's
-  recent list as `SharedSystemRecents` uses it now.
+- `SystemRecents` gains `reach()`, which reads the list. The UI tests' stand-in does nothing.
+- `ArchiveAccessStore` says when access it started has ended, and the app reads the list then.
+- The open itself arrives at `application(_:open:)`, as from Finder or the Dock.
 - An archive that is already open comes to the front. One that can't be reached shows what
   it shows when opened from the Dock.
 
@@ -55,6 +60,8 @@ hand-test). Step 3 of ROADMAP's order for the rest of `0.1`; #89 is the last of 
 - **File ▸ Open Recent** and the welcome window's list: the app's own (85b), and they work.
 - **Recent Items keeping an archive removed from the app's recents:** AppKit can't remove
   one (85b).
+- **Another app's document** chosen from Recent Items while GeneaLogic is in front. macOS
+  probably refuses that for any sandboxed app.
 - **A message or an accessory view in the file panel.**
 
 ## The Mac surface
@@ -65,14 +72,17 @@ hand-test). Step 3 of ROADMAP's order for the rest of `0.1`; #89 is the last of 
 
 ## Verification
 
-- **App tests:** an open through the subclass holds the archive's access and reaches the
-  coordinator once, as one through the delegate does; each `ImportMode` has its label, and
-  only Replace is limited to one file.
+- **App tests:** a window's access ending reads the system's list again, once the access is
+  gone and not before; each `ImportMode` has its label, and only Replace is limited to one
+  file. That reading the list gives access can't be a unit test: it needs the sandbox, which a
+  test build relaxes, and the developer's own recents.
 - No Linux run and no accessibility audit: app only, and no new controls.
 - **Hand-test (the user's):**
-  1. With GeneaLogic in front, choose an archive from Apple ▸ Recent Items: once closed,
-     once already open, and once with only the welcome window up, which then closes.
-  2. The same with Finder in front, and from the Dock menu.
-  3. After a quit and relaunch, choose one again: it opens, and can be edited.
+  1. **Start from a fresh launch, without opening the archive first.** An archive opened from
+     Finder or with `open` stays reachable until the app quits, which hid the bug twice here.
+     A rebuild empties the system's list (85b), so open the archive once with the new build,
+     quit, and start again. Then choose it from Apple ▸ Recent Items: it opens.
+  2. Close it, open it from File ▸ Open Recent, close it, and choose it from Recent Items again.
+  3. The same with it already open, which brings it to the front, and with Finder in front.
   4. Add Artifact…, Attach File… and Replace…: each button's name, and Replace… takes only
      one file.

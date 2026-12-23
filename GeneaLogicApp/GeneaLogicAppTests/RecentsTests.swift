@@ -10,7 +10,14 @@ final class RecordingSystemRecents: SystemRecents {
     /// Most recent first, as canonical paths.
     private(set) var paths: [String] = []
 
+    /// How often the app asked for access to the archives in the list.
+    private(set) var reaches = 0
+
     nonisolated init() {}
+
+    func reach() {
+        reaches += 1
+    }
 
     func note(_ url: URL) {
         let path = url.canonicalArchiveURL.path
@@ -447,6 +454,33 @@ final class WriteProbe {
         #expect(store.resignWindow(one, token: token))
         store.release(one, claimedBy: token)
         #expect(!store.isHolding(one))
+    }
+
+    /// #89: once a window's access has ended, the system's list is read again, or the archive
+    /// it showed couldn't be opened from Apple ▸ Recent Items. Not while a window still has it.
+    @Test func endingAWindowsAccessReachesTheSystemsRecentsAgain() throws {
+        let one = try restored("One")
+        let store = ArchiveAccessStore.shared
+        let appsOwn = store.accessDidEnd
+        defer { store.accessDidEnd = appsOwn }
+        // Called with the access already gone: before then, reading the list adds nothing.
+        var heldWhenCalled: [Bool] = []
+        store.accessDidEnd = { [bookmarks] in
+            heldWhenCalled.append(store.isHolding(one))
+            bookmarks.reachSystemRecents()
+        }
+        let token = UUID()
+        #expect(store.claimWindow(one, token: token))
+        store.releaseIfUnclaimed(one)
+        #expect(system.reaches == 0)
+
+        #expect(store.resignWindow(one, token: token))
+        store.release(one, claimedBy: token)
+        #expect(system.reaches == 1)
+        #expect(heldWhenCalled == [false])
+        // Nothing held any more, so nothing ends.
+        store.release(one)
+        #expect(system.reaches == 1)
     }
 
     /// A reopen through a bookmark that resolves is promoted, here and in the system's list.
