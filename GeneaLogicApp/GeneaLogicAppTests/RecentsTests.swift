@@ -10,7 +10,14 @@ final class RecordingSystemRecents: SystemRecents {
     /// Most recent first, as canonical paths.
     private(set) var paths: [String] = []
 
+    /// How often the app asked for access to the archives in the list.
+    private(set) var reaches = 0
+
     nonisolated init() {}
+
+    func reach() {
+        reaches += 1
+    }
 
     func note(_ url: URL) {
         let path = url.canonicalArchiveURL.path
@@ -447,6 +454,99 @@ final class WriteProbe {
         #expect(store.resignWindow(one, token: token))
         store.release(one, claimedBy: token)
         #expect(!store.isHolding(one))
+    }
+
+    /// #89: once a window's access has ended, the app is told, to reach for the recents again.
+    /// Not while a window still has it, and only once it is gone: before, reaching adds nothing.
+    @Test func endingAWindowsAccessSaysSoOnceItIsGone() throws {
+        let one = try restored("One")
+        let store = ArchiveAccessStore.shared
+        let appsOwn = store.accessDidEnd
+        defer { store.accessDidEnd = appsOwn }
+        var heldWhenCalled: [Bool] = []
+        store.accessDidEnd = { heldWhenCalled.append(store.isHolding(one)) }
+        let token = UUID()
+        #expect(store.claimWindow(one, token: token))
+        store.releaseIfUnclaimed(one)
+        #expect(heldWhenCalled.isEmpty)
+
+        #expect(store.resignWindow(one, token: token))
+        store.release(one, claimedBy: token)
+        #expect(heldWhenCalled == [false])
+        // Nothing held any more, so nothing ends.
+        store.release(one)
+        #expect(heldWhenCalled == [false])
+    }
+
+    /// Clear Menu empties both lists, but not Apple ▸ Recent Items, so after a relaunch the
+    /// archives are reached through the bookmarks it keeps (slice 100's hand-test).
+    @Test func aClearedArchiveIsStillReachedAfterARelaunch() async throws {
+        let one = try makeArchive("One")
+        bookmarks.remember(one)
+        bookmarks.clearRecents()
+
+        let relaunched = ArchiveBookmarks(defaults: defaults, systemRecents: system)
+        await relaunched.reachRecentItems()
+        #expect(system.reaches == 1)
+        #expect(relaunched.reachedLocation(of: one) != nil)
+        // Reached, not listed: the menu stays cleared.
+        #expect(relaunched.recents.isEmpty)
+        #expect(system.paths.isEmpty)
+
+        // Removing it from the recents drops its bookmark, and the access with it.
+        relaunched.removeRecent(one, isOpen: false)
+        #expect(relaunched.reachedLocation(of: one) == nil)
+    }
+
+    /// One that can't be found may be on a drive that isn't connected: it keeps its recent
+    /// and its bookmark, and is reached once it is back.
+    @Test func anArchiveThatIsAwayIsReachedOnceItIsBack() async throws {
+        let one = try makeArchive("One")
+        bookmarks.remember(one)
+        let saved = storedBookmarks()[path(one)]
+        // Not a rename, which its bookmark would follow.
+        try FileManager.default.removeItem(at: one)
+
+        await bookmarks.reachRecentItems()
+        #expect(bookmarks.reachedLocation(of: one) == nil)
+        #expect(bookmarks.recents == [path(one)])
+        #expect(storedBookmarks()[path(one)] == saved)
+
+        _ = try makeArchive("One")
+        await bookmarks.reachRecentItems()
+        #expect(bookmarks.reachedLocation(of: one) != nil)
+    }
+
+    /// An archive renamed while the app runs is reached where it is now (`/code-review`), and
+    /// once its bookmark has moved to the new path, nothing is held for the old one.
+    @Test func aMovedArchiveIsReachedWhereItIs() async throws {
+        let one = try makeArchive("One")
+        bookmarks.remember(one)
+        await bookmarks.reachRecentItems()
+        let renamed = root.appending(path: "Renamed.genea", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: one, to: renamed)
+
+        await bookmarks.reachRecentItems()
+        let reached = try #require(bookmarks.reachedLocation(of: one))
+        #expect(reached.canonicalArchiveURL == renamed.canonicalArchiveURL)
+
+        #expect(bookmarks.resolveRecent(one) != nil)
+        #expect(bookmarks.reachedLocation(of: one) == nil)
+        await bookmarks.reachRecentItems()
+        #expect(bookmarks.reachedLocation(of: renamed) != nil)
+    }
+
+    /// Opening it there would edit an archive that emptying the Trash destroys.
+    @Test func anArchiveInTheTrashIsNotReached() async throws {
+        let one = try makeArchive("One")
+        bookmarks.remember(one)
+        await bookmarks.reachRecentItems()
+        let trash = root.appending(path: ".Trash", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: one, to: trash.appending(path: "One.genea"))
+
+        await bookmarks.reachRecentItems()
+        #expect(bookmarks.reachedLocation(of: one) == nil)
     }
 
     /// A reopen through a bookmark that resolves is promoted, here and in the system's list.

@@ -62,6 +62,11 @@ final class ArchiveAccessStore {
     /// which otherwise kept the message until it was closed.
     private(set) var writeGrants: [URL: Int] = [:]
 
+    /// Called when access this store had started has ended (slice 100). The app reaches
+    /// for the recents again, or the archive just closed couldn't be opened from
+    /// Apple ▸ Recent Items while GeneaLogic is in front (`ArchiveBookmarks.reachRecentItems`).
+    @ObservationIgnored var accessDidEnd: () -> Void = {}
+
     /// One live window per archive, keyed by canonical URL → the owning window's
     /// token. Backs `claimWindow`/`resignWindow` — a safety net against a duplicate
     /// window `WindowGroup(for:)` can't dedup on its own (slice 31). See
@@ -281,7 +286,8 @@ final class ArchiveAccessStore {
     /// Ends session access to `url`, balancing any scope `acquire(_:)` started.
     func release(_ url: URL) {
         let key = url.canonicalArchiveURL
-        guard let entry = held.removeValue(forKey: key) else { return }
-        if entry.started { entry.url.stopAccessingSecurityScopedResource() }
+        guard let entry = held.removeValue(forKey: key), entry.started else { return }
+        entry.url.stopAccessingSecurityScopedResource()
+        accessDidEnd()
     }
 }

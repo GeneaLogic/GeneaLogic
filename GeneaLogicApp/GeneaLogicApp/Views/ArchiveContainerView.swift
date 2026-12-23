@@ -225,7 +225,7 @@ struct ArchiveContainerView: View {
             .fileImporter(
                 isPresented: $model.isImporterPresented,
                 allowedContentTypes: [.item],
-                allowsMultipleSelection: true
+                allowsMultipleSelection: model.importMode.allowsMultipleSelection
             ) { result in
                 switch result {
                 case .success(let urls):
@@ -234,6 +234,7 @@ struct ArchiveContainerView: View {
                     model.actionError = String(describing: error)
                 }
             }
+            .fileDialogConfirmationLabel(model.importMode.confirmationLabel)
     }
 
     @ViewBuilder
