@@ -187,6 +187,8 @@ public enum MachineKey {
     private static func hostName() -> String {
         var buffer = [CChar](repeating: 0, count: 256)
         guard gethostname(&buffer, buffer.count) == 0 else { return "unknown" }
-        return String(cString: buffer)
+        // `truncatingIfNeeded`, because `CChar` is unsigned on some platforms.
+        let name = buffer.prefix { $0 != 0 }.map { UInt8(truncatingIfNeeded: $0) }
+        return String(decoding: name, as: UTF8.self)
     }
 }

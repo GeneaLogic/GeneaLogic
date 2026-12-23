@@ -305,7 +305,7 @@ import Testing
         // hand-edited bytes left on disk rather than rewritten.
         #expect(try archive.verifyIntegrity().isClean)
         #expect(
-            try String(data: try Data(contentsOf: otherURL), encoding: .utf8)?
+            try String(data: Data(contentsOf: otherURL), encoding: .utf8)?
                 .contains("handEditedInATextEditor") == true)
     }
 

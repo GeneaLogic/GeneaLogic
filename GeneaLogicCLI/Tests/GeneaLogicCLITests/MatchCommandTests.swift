@@ -19,6 +19,7 @@ import Testing
 
     // MARK: - Harness
 
+    @discardableResult
     private func run<C: ArchiveSubcommand>(_ type: C.Type, _ args: [String]) throws -> [String] {
         let stdout = CollectingOutput()
         try C.parse(args).run(stdout: stdout, stderr: CollectingOutput())
@@ -65,6 +66,7 @@ import Testing
         try run(MentionAddCommand.self, [archive, artifact, "--name", name])[0]
     }
 
+    @discardableResult
     private func addPerson(_ archive: String, given: String, surname: String) throws -> String {
         try run(PersonAddCommand.self, [archive, "--given", given, "--surname", surname])[0]
     }
@@ -215,7 +217,7 @@ import Testing
         let lines = try run(
             MatchSuggestCommand.self,
             [f.archive, "--artifact", f.artifact, "--min-confidence", "0"])
-        let row = try #require(columns(lines.first { columns($0)[1] == blank } ?? ""))
+        let row = columns(try #require(lines.first { columns($0)[1] == blank }))
 
         #expect(row.count == 6)
         #expect(row[4] == "-")

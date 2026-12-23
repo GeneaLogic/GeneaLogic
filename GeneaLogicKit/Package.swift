@@ -3,6 +3,8 @@
 
 import PackageDescription
 
+// The root `Package.swift` repeats this one without the tests, so the package can be a
+// dependency by URL. A change here is a change there too; `RootManifestTests` compares them.
 let package = Package(
     name: "GeneaLogicKit",
     // Matched to the app's own deployment target (macOS 26.5). The previous floor —
@@ -50,7 +52,7 @@ let package = Package(
         // SHA-256 for the archive's integrity manifest. swift-crypto is the
         // mandated checksum library (CLAUDE.md): it builds on Linux, unlike
         // Apple-only CryptoKit.
-        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0")
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "5.1.2")
     ],
     targets: [
         .target(
@@ -63,20 +65,24 @@ let package = Package(
         // search, threadsafe mode as defense-in-depth alongside Archive's own
         // NSLock, and DQS=0 to disable the double-quoted-string-as-identifier
         // fallback.
+        // SQLite's own warnings are off, for this target only: it holds nothing of ours.
+        // The name is prefixed because target names are shared across a consumer's whole
+        // dependency graph, and another package's `CSQLite` would make it unresolvable.
         .target(
-            name: "CSQLite",
+            name: "GeneaLogicCSQLite",
             path: "Sources/CSQLite",
             cSettings: [
                 .define("SQLITE_ENABLE_FTS5"),
                 .define("SQLITE_THREADSAFE", to: "1"),
                 .define("SQLITE_DQS", to: "0"),
+                .disableWarning("everything"),
             ]
         ),
         .target(
             name: "GeneaLogicArchive",
             dependencies: [
                 "GeneaLogicModel",
-                "CSQLite",
+                "GeneaLogicCSQLite",
                 // The matcher's scoring core (slice 45), projected onto real records
                 // by `Archive+Matching.swift` (slice 45b). The dependency runs this
                 // way and only this way: the archive knows how to build the scorer's

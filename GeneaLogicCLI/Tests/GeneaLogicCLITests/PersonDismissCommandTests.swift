@@ -18,6 +18,7 @@ import Testing
 
     // MARK: - Harness
 
+    @discardableResult
     private func run<C: ArchiveSubcommand>(_ type: C.Type, _ args: [String]) throws -> [String] {
         let stdout = CollectingOutput()
         try C.parse(args).run(stdout: stdout, stderr: CollectingOutput())
@@ -45,6 +46,7 @@ import Testing
         return path
     }
 
+    @discardableResult
     private func addPerson(
         _ archive: String, given: String, surname: String, birth: String? = nil
     ) throws -> String {

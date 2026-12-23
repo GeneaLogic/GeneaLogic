@@ -18,6 +18,7 @@ import Testing
 
     // MARK: - Harness
 
+    @discardableResult
     private func run<C: ArchiveSubcommand>(_ type: C.Type, _ args: [String]) throws -> [String] {
         let stdout = CollectingOutput()
         try C.parse(args).run(stdout: stdout, stderr: CollectingOutput())
@@ -743,7 +744,8 @@ import Testing
         let root = TestSupport.makeTempDirectory()
         let archive = try Archive.create(at: root.appendingPathComponent("A.genea"))
         let path = root.appendingPathComponent("A.genea").path
-        let artifact = try archive.addArtifact(ArtifactDraft(title: "Letter", mediaType: .image)).uid
+        let artifact = try archive.addArtifact(ArtifactDraft(title: "Letter", mediaType: .image))
+            .uid
         let original = try TestSupport.makeSourceFile(named: "letter.txt", contents: "words")
         let link = root.appendingPathComponent("link")
         try FileManager.default.createSymbolicLink(

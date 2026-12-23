@@ -20,6 +20,7 @@ import Testing
     // MARK: - Harness
 
     /// Runs an `ArchiveSubcommand` and returns its stdout lines.
+    @discardableResult
     private func run<C: ArchiveSubcommand>(_ type: C.Type, _ args: [String]) throws -> [String] {
         let stdout = CollectingOutput()
         try C.parse(args).run(stdout: stdout, stderr: CollectingOutput())
@@ -56,6 +57,7 @@ import Testing
         try Archive.open(at: URL(fileURLWithPath: path, isDirectory: true))
     }
 
+    @discardableResult
     private func addPerson(_ archive: String, given: String, surname: String) throws -> String {
         try run(PersonAddCommand.self, [archive, "--given", given, "--surname", surname])[0]
     }

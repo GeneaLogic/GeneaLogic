@@ -24,7 +24,6 @@ import Testing
         return copy
     }
 
-
     private func manifest(at root: URL) throws -> Manifest {
         try GeneaLogicJSONCoding.decoder.decode(
             Manifest.self, from: Data(contentsOf: ArchiveLayout.manifestURL(in: root)))
@@ -114,7 +113,7 @@ import Testing
             ofFileAt: staged.mine.appendingPathComponent(awaited))
         #expect(entry.sha256 == onDisk, "the entry must describe the file that is here")
         // The record itself is untouched — still ours, still readable.
-        let person = try #require(try archive.person(withID: staged.awaited))
+        let person = try #require(archive.person(withID: staged.awaited))
         #expect(person.names.allSatisfy { $0.surname != "OTHER-EDIT" })
     }
 
@@ -395,7 +394,7 @@ import Testing
         try TestSupport.deliver(["manifest.json", awaited], from: staged.other, to: staged.mine)
         try archive.reconcileIfStale()
 
-        let person = try #require(try archive.person(withID: staged.awaited))
+        let person = try #require(archive.person(withID: staged.awaited))
         #expect(
             person.names.contains { $0.surname == "OTHER-EDIT" },
             "the abandoned version is adopted normally when it turns up")

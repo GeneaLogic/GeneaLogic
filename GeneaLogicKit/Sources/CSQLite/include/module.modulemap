@@ -1,4 +1,4 @@
-module CSQLite {
+module GeneaLogicCSQLite {
     header "sqlite3.h"
     export *
 }

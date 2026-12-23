@@ -130,8 +130,8 @@ for hit in archive.artifacts(matching: ArtifactQuery(text: "census")) {
 }
 ```
 
-To run it, put it in `Sources/TryKit/main.swift` of a package beside your clone, create a
-file at `scans/census.tif` (any bytes will do), and `swift run`. The package's manifest:
+To run it, put it in `Sources/TryKit/main.swift` of a new package, create a file at `scans/census.tif`
+(any bytes will do), and `swift run`. The package's manifest:
 
 ```swift
 // swift-tools-version: 6.3
@@ -140,13 +140,15 @@ import PackageDescription
 let package = Package(
     name: "TryKit",
     platforms: [.macOS(.v26)],
-    dependencies: [.package(path: "../GeneaLogic/GeneaLogicKit")],
+    dependencies: [
+        .package(url: "https://github.com/GeneaLogic/GeneaLogic.git", branch: "main")
+    ],
     targets: [
         .executableTarget(
             name: "TryKit",
             dependencies: [
-                .product(name: "GeneaLogicArchive", package: "GeneaLogicKit"),
-                .product(name: "GeneaLogicModel", package: "GeneaLogicKit"),
+                .product(name: "GeneaLogicArchive", package: "GeneaLogic"),
+                .product(name: "GeneaLogicModel", package: "GeneaLogic"),
             ])
     ]
 )
@@ -154,9 +156,8 @@ let package = Package(
 
 The package's products are `GeneaLogicModel` (the record types), `GeneaLogicArchive`
 (the engine), `GeneaLogicMatch` (the scorer), `GeneaLogicExtract` (embedded-metadata
-extraction on Apple platforms) and `GeneaLogicSample` (the sample archive). It lives in a subfolder of this repository, so for now
-it can only be a path dependency, as above. SwiftPM can depend by URL only on a package
-whose manifest is at the root of its repository.
+extraction on Apple platforms) and `GeneaLogicSample` (the sample archive). Nothing is tagged
+yet, so depend on `main` for now, and expect it to change.
 
 ## Documentation
 

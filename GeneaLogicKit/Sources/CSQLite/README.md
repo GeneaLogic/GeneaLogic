@@ -1,6 +1,6 @@
 # CSQLite
 
-A first-party C target wrapping the **vendored SQLite amalgamation**, used by
+The `GeneaLogicCSQLite` target: a first-party C target wrapping the **vendored SQLite amalgamation**, used by
 `GeneaLogicArchive` for the `.index/index.sqlite` derived index
 (ARCHITECTURE.md §5, §10 "Resolved" — SQLite driver).
 
@@ -29,7 +29,7 @@ version against upstream, and opens a tracking issue when we fall behind. (Bumpi
 is an engine change — the amalgamation is exactly what makes the Linux build work —
 so it always goes through macOS + Linux verification.)
 
-## Build flags (set in `Package.swift`)
+## Build flags (set in both `Package.swift` files, here and at the repo root)
 
 - `SQLITE_ENABLE_FTS5` — full-text search over transcripts (future use; not
   yet wired into the index).
@@ -39,5 +39,6 @@ so it always goes through macOS + Linux verification.)
 - `SQLITE_DQS=0` — double-quoted strings are always string literals, never a
   fallback identifier (avoids a classic SQL-typo footgun).
 
-The amalgamation emits some benign warnings on macOS (FTS5's `MIN` macro vs.
-`<sys/param.h>`); not a correctness issue.
+- `disableWarning("everything")` — this target only. The amalgamation is copied in
+  unmodified, and its ~180 warnings (64-to-32-bit narrowing; FTS5's `MIN` macro vs.
+  `<sys/param.h>`) are benign and not ours to fix.

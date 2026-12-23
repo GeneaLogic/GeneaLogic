@@ -38,6 +38,8 @@ jobs:
         run: swift test --package-path GeneaLogicKit
       - name: Test GeneaLogicCLI
         run: swift test --package-path GeneaLogicCLI
+      - name: Use GeneaLogicKit by URL, as the README does
+        run: scripts/url-dependency-test.sh
 
   linux:
     name: Linux
@@ -51,6 +53,8 @@ jobs:
         run: swift test --package-path GeneaLogicKit
       - name: Test GeneaLogicCLI
         run: swift test --package-path GeneaLogicCLI
+      - name: Use GeneaLogicKit by URL, as the README does
+        run: scripts/url-dependency-test.sh
 
   # The Mac app (GeneaLogicApp) is an Xcode project targeting macOS 26.5, so it
   # needs the macos-26 image and Xcode 26.5 (the default Xcode on that image is

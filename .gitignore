@@ -3,6 +3,8 @@
 .build-linux/
 .build-linux-*/
 .swiftpm/
+# The root manifest is for consumers, who never read its pins
+/Package.resolved
 
 # Xcode (patterns are unanchored so they match the nested GeneaLogicApp/ project too)
 xcuserdata/
