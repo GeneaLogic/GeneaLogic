@@ -62,9 +62,9 @@ final class ArchiveAccessStore {
     /// which otherwise kept the message until it was closed.
     private(set) var writeGrants: [URL: Int] = [:]
 
-    /// Called when access this store had started has ended (slice 100). The app reads the
-    /// system's recents again, or the archive just closed couldn't be opened from
-    /// Apple ▸ Recent Items while GeneaLogic is in front (`SystemRecents.reach`).
+    /// Called when access this store had started has ended (slice 100). The app reaches
+    /// for the recents again, or the archive just closed couldn't be opened from
+    /// Apple ▸ Recent Items while GeneaLogic is in front (`ArchiveBookmarks.reachRecentItems`).
     @ObservationIgnored var accessDidEnd: () -> Void = {}
 
     /// One live window per archive, keyed by canonical URL → the owning window's

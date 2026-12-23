@@ -467,7 +467,7 @@ final class WriteProbe {
         var heldWhenCalled: [Bool] = []
         store.accessDidEnd = { [bookmarks] in
             heldWhenCalled.append(store.isHolding(one))
-            bookmarks.reachSystemRecents()
+            bookmarks.reachRecentItems()
         }
         let token = UUID()
         #expect(store.claimWindow(one, token: token))
@@ -481,6 +481,46 @@ final class WriteProbe {
         // Nothing held any more, so nothing ends.
         store.release(one)
         #expect(system.reaches == 1)
+    }
+
+    /// Clear Menu empties both lists, but not Apple ▸ Recent Items, so after a relaunch the
+    /// archives are reached through the bookmarks it keeps (slice 100's hand-test).
+    @Test func aClearedArchiveIsStillReachedAfterARelaunch() throws {
+        let one = try makeArchive("One")
+        bookmarks.remember(one)
+        bookmarks.clearRecents()
+
+        let relaunched = ArchiveBookmarks(defaults: defaults, systemRecents: system)
+        #expect(!relaunched.isReached(one))
+        relaunched.reachRecentItems()
+        #expect(system.reaches == 1)
+        #expect(relaunched.isReached(one))
+        // Reached, not listed: the menu stays cleared.
+        #expect(relaunched.recents.isEmpty)
+        #expect(system.paths.isEmpty)
+
+        // Removing it from the recents drops its bookmark, and the access with it.
+        relaunched.removeRecent(one, isOpen: false)
+        #expect(!relaunched.isReached(one))
+    }
+
+    /// One that can't be found may be on a drive that isn't connected: it keeps its recent
+    /// and its bookmark, and is reached once it is back.
+    @Test func anArchiveThatIsAwayIsReachedOnceItIsBack() throws {
+        let one = try makeArchive("One")
+        bookmarks.remember(one)
+        let saved = storedBookmarks()[path(one)]
+        // Not a rename, which its bookmark would follow.
+        try FileManager.default.removeItem(at: one)
+
+        bookmarks.reachRecentItems()
+        #expect(!bookmarks.isReached(one))
+        #expect(bookmarks.recents == [path(one)])
+        #expect(storedBookmarks()[path(one)] == saved)
+
+        _ = try makeArchive("One")
+        bookmarks.reachRecentItems()
+        #expect(bookmarks.isReached(one))
     }
 
     /// A reopen through a bookmark that resolves is promoted, here and in the system's list.

@@ -49,6 +49,10 @@ final class ArchiveBookmarks {
     /// own record: a selection step writes one.
     @ObservationIgnored private var windowStatesCache: [String: Data]?
 
+    /// Access taken by `reachRecentItems`, by bookmark path: separate from a window's, which
+    /// `ArchiveAccessStore` starts and stops itself.
+    @ObservationIgnored private var reached: [String: URL] = [:]
+
     /// The recent archives' standardized paths, most-recent-first. Observed source
     /// of truth for File ▸ Open Recent (so the menu updates live), mirrored into
     /// `UserDefaults` on every change.
@@ -129,10 +133,40 @@ final class ArchiveBookmarks {
         systemRecents.note(url)
     }
 
-    /// Makes the archives in the system's list reachable, so choosing one from
-    /// Apple ▸ Recent Items opens it (`SystemRecents.reach`).
-    func reachSystemRecents() {
+    // MARK: - Reaching what Apple ▸ Recent Items lists (slice 100, #89)
+
+    /// Gives the app access, until it quits, to the archives Apple ▸ Recent Items may list.
+    /// That menu runs in the frontmost app, and macOS opens the chosen archive on that app's
+    /// behalf. So with GeneaLogic in front, one it had no access to was refused before the
+    /// app was told anything: no window, no error.
+    ///
+    /// Through the system's list, which has archives removed from the recents, and through
+    /// the bookmarks here, which outlast Clear Menu. Apple's menu keeps both, and choosing an
+    /// archive there is asking for it.
+    ///
+    /// A bookmark that doesn't resolve is left alone, not pruned as `resolve` would: its
+    /// archive may be on a drive that isn't connected, which this must not mount either.
+    func reachRecentItems() {
         systemRecents.reach()
+        for (key, data) in bookmarkData() where reached[key] == nil {
+            var isStale = false
+            guard
+                let url = try? URL(
+                    resolvingBookmarkData: data,
+                    options: [.withSecurityScope, .withoutMounting, .withoutUI],
+                    relativeTo: nil, bookmarkDataIsStale: &isStale),
+                url.startAccessingSecurityScopedResource()
+            else { continue }
+            reached[key] = url
+        }
+    }
+
+    /// Whether `reachRecentItems` holds access to `url` through its bookmark.
+    func isReached(_ url: URL) -> Bool { reached[url.standardizedFileURL.path] != nil }
+
+    /// Ends the access `reachRecentItems` took to an archive whose bookmark is going.
+    private func endReach(_ key: String) {
+        reached.removeValue(forKey: key)?.stopAccessingSecurityScopedResource()
     }
 
     /// Front-inserts `key` into the recents list, de-duplicated and capped.
@@ -265,6 +299,7 @@ final class ArchiveBookmarks {
         let key = url.standardizedFileURL.path
         setRecents(recents.filter { $0 != key })
         guard !isOpen else { return }
+        endReach(key)
         var all = bookmarkData()
         all[key] = nil
         setBookmarkData(all)
@@ -280,6 +315,7 @@ final class ArchiveBookmarks {
     /// and a bookmark that fails to resolve may only be on a drive that isn't mounted.
     func forget(pathKey key: String) {
         setRecents(recents.filter { $0 != key })
+        endReach(key)
 
         var all = bookmarkData()
         all[key] = nil

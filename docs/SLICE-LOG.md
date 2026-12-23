@@ -4813,10 +4813,11 @@ been two slices.
   it is refused (`permErr`) before it is told anything. No `NSDocumentController` override is
   ever asked. **Decided:** read `NSDocumentController.recentDocumentURLs` at launch, when a
   window's access ends, and when a drive mounts (`SystemRecents.reach`; the last from
-  `/code-review`). After Clear Menu the list is empty, so that case stays. Resolving AppKit's own bookmarks
+  `/code-review`), and start the app's own bookmarks then too, since Clear Menu empties the list
+  but not Apple's menu (the hand-test). Resolving AppKit's own bookmarks
   extends the sandbox until quit; an app with AppKit's Open Recent menu gets that for free,
   and 85b's own menu had lost it. The rejected alternative was turning the app's bookmarks on
-  while a menu is open. The shared file panel's button and selection follow `ImportMode`:
+  only while a menu is open. The shared file panel's button and selection follow `ImportMode`:
   Replace… took several files and used the first. **The invariant:** the system's list is
   read for the access it brings, never for what the app's menus show. **Gotchas:** an archive
   opened from Finder or with `open` stays reachable until the app quits, so two hand-tests of

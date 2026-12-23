@@ -122,8 +122,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Now, whenever a window's access ends, and whenever a drive is connected: the read
         // before it left out the archives on it (slice 100, #89).
-        ArchiveBookmarks.shared.reachSystemRecents()
-        ArchiveAccessStore.shared.accessDidEnd = { ArchiveBookmarks.shared.reachSystemRecents() }
+        ArchiveBookmarks.shared.reachRecentItems()
+        ArchiveAccessStore.shared.accessDidEnd = { ArchiveBookmarks.shared.reachRecentItems() }
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(didMountVolume),
             name: NSWorkspace.didMountNotification, object: nil)
@@ -133,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func didMountVolume() {
-        ArchiveBookmarks.shared.reachSystemRecents()
+        ArchiveBookmarks.shared.reachRecentItems()
     }
 
     /// The UI tests' launch opens a fresh sample (slice 89, `UITestLaunch`). The welcome

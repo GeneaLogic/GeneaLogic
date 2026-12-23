@@ -1194,9 +1194,10 @@ GeneaLogicKit.
 > moved or renamed archive keeps it, and a copy starts fresh (slice 85). Not keyed
 > through the bookmark, which resolves by path first. Recents are `ArchiveBookmarks`' own
 > list. The system's (the Dock menu, and Apple ▸ Recent Items) is told of each open and of
-> Clear Menu, never of a removal, and never read for the app's menus (slice 85b). It is read at
-> launch, when a window's access ends and when a drive mounts, only for the sandbox access that brings: macOS opens an
-> archive chosen in Apple ▸ Recent Items on the frontmost app's behalf (slice 100). Reopening a recent, and
+> Clear Menu, never of a removal, and never read for the app's menus (slice 85b). macOS opens an
+> archive chosen in Apple ▸ Recent Items on the frontmost app's behalf, so the app reads the
+> system's list and starts its own bookmarks for the sandbox access they bring: at launch, when a
+> window's access ends and when a drive mounts (`ArchiveBookmarks.reachRecentItems`, slice 100). Reopening a recent, and
 > restoring a window, follow its bookmark (`ArchiveAccessStore.restore`), so a moved or renamed archive opens where
 > it is now and its recent moves with it; a restored window takes the new URL as its value (slice 85c).
 

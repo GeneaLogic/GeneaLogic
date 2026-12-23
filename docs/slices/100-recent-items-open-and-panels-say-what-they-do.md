@@ -37,8 +37,10 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
 ## Design forks
 
 1. **Read the system's list at launch, and again when a window's access ends** *(agreed
-   2026-12-23)*, and when a drive is connected *(added from `/code-review`)*. The app then keeps access to its recent archives until it quits, not only
-   while each is open. The user has opened every one of them with it before. *The
+   2026-12-23)*, and when a drive is connected *(added from `/code-review`)*. **Start the app's
+   saved bookmarks at the same moments** *(added from the hand-test)*: Clear Menu empties the
+   system's list but not Apple's menu, and choosing an archive there is asking for it. The app then keeps access until it quits to every archive
+   it has a bookmark for, not only while each is open. The user has opened them all with it. *The
    alternatives:* turn the app's own bookmarks on while a menu is open, which keeps access for
    less time but is more to get wrong; or the subclass this fork first proposed to try, which
    can't work.
@@ -50,7 +52,9 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
 
 ## Details
 
-- `SystemRecents` gains `reach()`, which reads the list. The UI tests' stand-in does nothing.
+- `ArchiveBookmarks.reachRecentItems()` reads the system's list (`SystemRecents.reach`) and starts
+  each saved bookmark. It never mounts a drive, and never prunes a bookmark that doesn't resolve.
+  Remove from Recents ends the access its bookmark gave.
 - `ArchiveAccessStore` says when access it started has ended, and the app reads the list then.
 - The open itself arrives at `application(_:open:)`, as from Finder or the Dock.
 - An archive that is already open comes to the front. One that can't be reached shows what
@@ -61,10 +65,6 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
 - **File ▸ Open Recent** and the welcome window's list: the app's own (85b), and they work.
 - **Recent Items keeping an archive removed from the app's recents:** AppKit can't remove
   one (85b).
-- **An archive still in Recent Items after Clear Menu** *(from `/code-review`)*. Clear Menu
-  empties the app's list but not Apple's, so choosing one with GeneaLogic in front does nothing
-  until it is opened another way. The app was just asked to forget it, and reaching it would
-  take the app's own bookmarks, which fork 1 decided against.
 - **Another app's document** chosen from Recent Items while GeneaLogic is in front. macOS
   probably refuses that for any sandboxed app.
 - **A message or an accessory view in the file panel.**
@@ -78,7 +78,8 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
 ## Verification
 
 - **App tests:** a window's access ending reads the system's list again, once the access is
-  gone and not before; each `ImportMode` has its label, and only Replace is limited to one
+  gone and not before; a cleared archive is reached after a relaunch, and one that is away once it
+  is back; each `ImportMode` has its label, and only Replace is limited to one
   file. That reading the list gives access can't be a unit test: it needs the sandbox, which a
   test build relaxes, and the developer's own recents.
 - No Linux run and no accessibility audit: app only, and no new controls.
@@ -89,5 +90,6 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
      quit, and start again. Then choose it from Apple ▸ Recent Items: it opens.
   2. Close it, open it from File ▸ Open Recent, close it, and choose it from Recent Items again.
   3. The same with it already open, which brings it to the front, and with Finder in front.
-  4. Add Artifact…, Attach File… and Replace…: each button's name, and Replace… takes only
+  4. Clear Menu, quit, start again, and choose it from Recent Items: it opens.
+  5. Add Artifact…, Attach File… and Replace…: each button's name, and Replace… takes only
      one file.
