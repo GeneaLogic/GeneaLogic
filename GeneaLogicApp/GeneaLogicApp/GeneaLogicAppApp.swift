@@ -120,12 +120,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // untested, and the tab bar's + opens a window with no archive.
         NSWindow.allowsAutomaticWindowTabbing = false
 
-        // Now, and whenever a window's access ends (slice 100, #89).
+        // Now, whenever a window's access ends, and whenever a drive is connected: the read
+        // before it left out the archives on it (slice 100, #89).
         ArchiveBookmarks.shared.reachSystemRecents()
         ArchiveAccessStore.shared.accessDidEnd = { ArchiveBookmarks.shared.reachSystemRecents() }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(didMountVolume),
+            name: NSWorkspace.didMountNotification, object: nil)
 
         DispatchQueue.main.async { ArchiveOpenCoordinator.shared.launchDidFinish() }
         if UITestLaunch.isActive { openUITestSample() }
+    }
+
+    @objc private func didMountVolume() {
+        ArchiveBookmarks.shared.reachSystemRecents()
     }
 
     /// The UI tests' launch opens a fresh sample (slice 89, `UITestLaunch`). The welcome

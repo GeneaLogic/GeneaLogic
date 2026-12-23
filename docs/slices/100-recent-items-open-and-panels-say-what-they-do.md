@@ -30,13 +30,14 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
   File ▸ Open Recent is its own menu (85b).
 - A document opened through the app's own bookmark and then closed is out of reach again,
   until the list is read again.
-- One on a disconnected drive is left out, and the drive isn't mounted. A read of one or two
+- One on a disconnected drive is left out, and the drive isn't mounted. Once it is connected,
+  another read reaches it. A read of one or two
   documents took 5 to 20 ms.
 
 ## Design forks
 
 1. **Read the system's list at launch, and again when a window's access ends** *(agreed
-   2026-12-23)*. The app then keeps access to its recent archives until it quits, not only
+   2026-12-23)*, and when a drive is connected *(added from `/code-review`)*. The app then keeps access to its recent archives until it quits, not only
    while each is open. The user has opened every one of them with it before. *The
    alternatives:* turn the app's own bookmarks on while a menu is open, which keeps access for
    less time but is more to get wrong; or the subclass this fork first proposed to try, which
@@ -60,6 +61,10 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
 - **File ▸ Open Recent** and the welcome window's list: the app's own (85b), and they work.
 - **Recent Items keeping an archive removed from the app's recents:** AppKit can't remove
   one (85b).
+- **An archive still in Recent Items after Clear Menu** *(from `/code-review`)*. Clear Menu
+  empties the app's list but not Apple's, so choosing one with GeneaLogic in front does nothing
+  until it is opened another way. The app was just asked to forget it, and reaching it would
+  take the app's own bookmarks, which fork 1 decided against.
 - **Another app's document** chosen from Recent Items while GeneaLogic is in front. macOS
   probably refuses that for any sandboxed app.
 - **A message or an accessory view in the file panel.**

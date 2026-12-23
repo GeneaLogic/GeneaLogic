@@ -21,6 +21,10 @@ protocol SystemRecents {
     /// Apple ▸ Recent Items runs in the frontmost app, and macOS opens the chosen archive on
     /// that app's behalf. So with GeneaLogic in front, one it had no access to was refused
     /// before the app was told anything: no window, no error.
+    ///
+    /// Only what is in the list: after Clear Menu, Apple ▸ Recent Items still shows archives
+    /// that this no longer reaches, and choosing one with GeneaLogic in front does nothing
+    /// until it is opened another way.
     func reach()
 }
 

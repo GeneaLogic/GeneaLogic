@@ -4811,8 +4811,9 @@ been two slices.
   **The cause of #89 was not the issue's guess:** Apple ▸ Recent Items runs in the frontmost
   app, and macOS opens the chosen archive on its behalf, so a sandboxed app without access to
   it is refused (`permErr`) before it is told anything. No `NSDocumentController` override is
-  ever asked. **Decided:** read `NSDocumentController.recentDocumentURLs` at launch and again
-  when a window's access ends (`SystemRecents.reach`). Resolving AppKit's own bookmarks
+  ever asked. **Decided:** read `NSDocumentController.recentDocumentURLs` at launch, when a
+  window's access ends, and when a drive mounts (`SystemRecents.reach`; the last from
+  `/code-review`). After Clear Menu the list is empty, so that case stays. Resolving AppKit's own bookmarks
   extends the sandbox until quit; an app with AppKit's Open Recent menu gets that for free,
   and 85b's own menu had lost it. The rejected alternative was turning the app's bookmarks on
   while a menu is open. The shared file panel's button and selection follow `ImportMode`:
