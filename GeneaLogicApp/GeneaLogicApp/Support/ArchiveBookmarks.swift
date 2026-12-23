@@ -144,25 +144,44 @@ final class ArchiveBookmarks {
     /// the bookmarks here, which outlast Clear Menu. Apple's menu keeps both, and choosing an
     /// archive there is asking for it.
     ///
-    /// A bookmark that doesn't resolve is left alone, not pruned as `resolve` would: its
-    /// archive may be on a drive that isn't connected, which this must not mount either.
-    func reachRecentItems() {
+    /// **Every bookmark is resolved again each time**, and its new access replaces the old: a
+    /// drive may have been reconnected since, or the archive moved. Off the main actor, since
+    /// one on a network drive that has stopped answering can take as long as it likes. One
+    /// that doesn't resolve is left alone, not pruned as `resolve` would: its archive may be on
+    /// a drive that isn't connected, which this must not mount. One in the Trash isn't
+    /// reached, as `resolveRecent` doesn't open it there.
+    func reachRecentItems() async {
         systemRecents.reach()
-        for (key, data) in bookmarkData() where reached[key] == nil {
-            var isStale = false
-            guard
-                let url = try? URL(
-                    resolvingBookmarkData: data,
-                    options: [.withSecurityScope, .withoutMounting, .withoutUI],
-                    relativeTo: nil, bookmarkDataIsStale: &isStale),
-                url.startAccessingSecurityScopedResource()
-            else { continue }
-            reached[key] = url
+        let saved = bookmarkData()
+        let found = await Self.locate(saved)
+        let current = bookmarkData()
+        for key in saved.keys {
+            // Removed or replaced meanwhile: its access has ended, or the next call takes it.
+            guard current[key] == saved[key] else { continue }
+            let old = reached.removeValue(forKey: key)
+            if let url = found[key], url.startAccessingSecurityScopedResource() {
+                reached[key] = url
+            }
+            // After the new one starts, so an archive reached throughout never lapses.
+            old?.stopAccessingSecurityScopedResource()
         }
     }
 
-    /// Whether `reachRecentItems` holds access to `url` through its bookmark.
-    func isReached(_ url: URL) -> Bool { reached[url.standardizedFileURL.path] != nil }
+    /// Where the archives behind these bookmarks are now, without mounting a drive.
+    @concurrent
+    private nonisolated static func locate(_ saved: [String: Data]) async -> [String: URL] {
+        saved.compactMapValues { data in
+            var isStale = false
+            let url = try? URL(
+                resolvingBookmarkData: data,
+                options: [.withSecurityScope, .withoutMounting, .withoutUI],
+                relativeTo: nil, bookmarkDataIsStale: &isStale)
+            return url.flatMap { isInTrash($0) ? nil : $0 }
+        }
+    }
+
+    /// Where `reachRecentItems` last reached the archive bookmarked at `url`, if it did.
+    func reachedLocation(of url: URL) -> URL? { reached[url.standardizedFileURL.path] }
 
     /// Ends the access `reachRecentItems` took to an archive whose bookmark is going.
     private func endReach(_ key: String) {
@@ -259,6 +278,8 @@ final class ArchiveBookmarks {
         let carried = all.removeValue(forKey: old)
         if all[new] == nil { all[new] = carried }
         setBookmarkData(all)
+        // Nothing is bookmarked at the old path now; the caller holds its own access.
+        endReach(old)
         // The new path takes the old one's place: a restore doesn't promote, and a reopen
         // brings it to the front itself (slice 85c). One already listed keeps its own place,
         // and a cleared menu stays cleared.

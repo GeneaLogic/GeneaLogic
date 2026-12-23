@@ -53,7 +53,9 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
 ## Details
 
 - `ArchiveBookmarks.reachRecentItems()` reads the system's list (`SystemRecents.reach`) and starts
-  each saved bookmark. It never mounts a drive, and never prunes a bookmark that doesn't resolve.
+  each saved bookmark, resolved again each time so a moved archive or a reconnected drive is
+  followed, and off the main actor. It never mounts a drive, never prunes a bookmark that doesn't
+  resolve, and skips an archive in the Trash.
   Remove from Recents ends the access its bookmark gave.
 - `ArchiveAccessStore` says when access it started has ended, and the app reads the list then.
 - The open itself arrives at `application(_:open:)`, as from Finder or the Dock.
@@ -78,8 +80,8 @@ location", `permErr`). So an `NSDocumentController` subclass would never be aske
 ## Verification
 
 - **App tests:** a window's access ending reads the system's list again, once the access is
-  gone and not before; a cleared archive is reached after a relaunch, and one that is away once it
-  is back; each `ImportMode` has its label, and only Replace is limited to one
+  gone and not before; a cleared archive is reached after a relaunch, one that is away once it is
+  back, a moved one where it is now, and one in the Trash not at all; each `ImportMode` has its label, and only Replace is limited to one
   file. That reading the list gives access can't be a unit test: it needs the sandbox, which a
   test build relaxes, and the developer's own recents.
 - No Linux run and no accessibility audit: app only, and no new controls.
