@@ -91,4 +91,11 @@ enum NameScript {
         guard let script, !script.isEmpty else { return true }
         return script.caseInsensitiveCompare("Latn") == .orderedSame
     }
+
+    /// Whether two script tags name one script, reading an absent tag as Latin for the
+    /// same reason ``isKeyable(_:)`` does.
+    static func agree(_ a: String?, _ b: String?) -> Bool {
+        if isKeyable(a) || isKeyable(b) { return isKeyable(a) && isKeyable(b) }
+        return a?.lowercased() == b?.lowercased()
+    }
 }

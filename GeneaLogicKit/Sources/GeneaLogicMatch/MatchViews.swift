@@ -134,18 +134,32 @@ public struct PersonMatchView: Sendable, Equatable {
     /// which this person is the child (§4.5's `person1` = parent convention).
     public var parentNames: [PersonName]
 
+    /// Names this person, their partners and their parents may have gone by through a
+    /// partner's surname (see ``ImpliedNames``). Kept apart from the stored names above
+    /// because they score lower, and because ``DuplicateMatcher`` must not read them: two
+    /// sisters-in-law who share a given name would be offered for merging.
+    public var impliedNames: [PersonName]
+    public var impliedPartnerNames: [PersonName]
+    public var impliedParentNames: [PersonName]
+
     public init(
         personID: PersonID,
         names: [PersonName],
         facts: [PersonFact] = [],
         partnerNames: [PersonName] = [],
-        parentNames: [PersonName] = []
+        parentNames: [PersonName] = [],
+        impliedNames: [PersonName] = [],
+        impliedPartnerNames: [PersonName] = [],
+        impliedParentNames: [PersonName] = []
     ) {
         self.personID = personID
         self.names = names
         self.facts = facts
         self.partnerNames = partnerNames
         self.parentNames = parentNames
+        self.impliedNames = impliedNames
+        self.impliedPartnerNames = impliedPartnerNames
+        self.impliedParentNames = impliedParentNames
     }
 }
 

@@ -744,9 +744,15 @@ struct MatchCorpus: Sendable {
     /// fetch the *other* person and take their names." A person whose partner record
     /// has been removed contributes nothing rather than failing — §2.3's no-cascade
     /// rule means dangling endpoints are a normal, expected state here.
-    func personView(of person: Person) -> PersonMatchView {
+    ///
+    /// - Parameter implyingNames: Whether to work out the names each couple implies
+    ///   (slice 99). The duplicate sweep doesn't read them and projects everyone under
+    ///   the lock, so it passes `false`.
+    func personView(of person: Person, implyingNames: Bool = true) -> PersonMatchView {
         var partnerNames: [PersonName] = []
         var parentNames: [PersonName] = []
+        var impliedPartnerNames: [PersonName] = []
+        var impliedParentNames: [PersonName] = []
 
         for relationship in relationshipsByPerson[person.uid] ?? [] {
             switch relationship.type {
@@ -763,6 +769,9 @@ struct MatchCorpus: Sendable {
                     let partner = personsByID[other]
                 else { continue }
                 partnerNames.append(contentsOf: partner.names)
+                if implyingNames {
+                    impliedPartnerNames.append(contentsOf: impliedNames(of: partner))
+                }
             case .parentChild:
                 // Only when this person is the *child* — §4.5's convention decoded
                 // through `Relationship.parent`/`.child` rather than by hand. The
@@ -774,6 +783,9 @@ struct MatchCorpus: Sendable {
                     let parent = personsByID[parentID]
                 else { continue }
                 parentNames.append(contentsOf: parent.names)
+                if implyingNames {
+                    impliedParentNames.append(contentsOf: impliedNames(of: parent))
+                }
             case .unknown:
                 continue
             }
@@ -784,7 +796,22 @@ struct MatchCorpus: Sendable {
             names: person.names,
             facts: person.facts,
             partnerNames: partnerNames,
-            parentNames: parentNames)
+            parentNames: parentNames,
+            impliedNames: implyingNames ? impliedNames(of: person) : [],
+            impliedPartnerNames: impliedPartnerNames,
+            impliedParentNames: impliedParentNames)
+    }
+
+    /// The names `person` may go by through each partner in turn. The self-reference
+    /// guard is `personView`'s, for the same reason.
+    private func impliedNames(of person: Person) -> [PersonName] {
+        (relationshipsByPerson[person.uid] ?? []).flatMap { relationship -> [PersonName] in
+            guard relationship.type == .couple,
+                let other = relationship.other(from: person.uid), other != person.uid,
+                let partner = personsByID[other]
+            else { return [] }
+            return ImpliedNames.names(of: person.names, partner: partner.names)
+        }
     }
 
     /// Projects one mention, carrying its record's context with it.

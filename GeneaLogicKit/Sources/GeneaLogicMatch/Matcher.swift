@@ -25,7 +25,7 @@ public enum Matcher {
     /// re-weighted roll-up, a new dimension, a different keyer — so a link written last
     /// year can be told apart from one written today without rescoring it to find out.
     /// A refactor that provably cannot move a score leaves it alone.
-    public static let toolIdentifier = "genealogic-matcher/6"
+    public static let toolIdentifier = "genealogic-matcher/7"
 
     /// Scores one mention against one candidate person.
     ///
@@ -47,7 +47,7 @@ public enum Matcher {
         let (name, algorithm) = NameMatching.score(
             recorded: mention.nameAsRecorded,
             script: mention.nameScript,
-            against: person.names)
+            against: person.names, implied: person.impliedNames)
 
         let recordedBirth = mention.facts.first { $0.type == .birth }
         let concludedBirth = person.facts.first { $0.type == .birth }
@@ -59,9 +59,11 @@ public enum Matcher {
             recorded: recordedBirth?.place, concluded: concludedBirth?.place, places: places)
 
         let spouseName = relational(
-            mention: mention, role: .spouse, against: person.partnerNames)
+            mention: mention, role: .spouse, against: person.partnerNames,
+            implied: person.impliedPartnerNames)
         let parents = relational(
-            mention: mention, role: .parent, against: person.parentNames)
+            mention: mention, role: .parent, against: person.parentNames,
+            implied: person.impliedParentNames)
 
         let conflicts = detectConflicts(
             mention: mention, person: person,
@@ -116,7 +118,8 @@ public enum Matcher {
     private static func relational(
         mention: MentionMatchView,
         role: PersonRole,
-        against candidates: [PersonName]
+        against candidates: [PersonName],
+        implied: [PersonName]
     ) -> MatchDimension? {
         let recorded = coMentions(standingIn: role, to: mention)
         guard !recorded.isEmpty, !candidates.isEmpty else { return nil }
@@ -126,7 +129,7 @@ public enum Matcher {
             let (dimension, _) = NameMatching.score(
                 recorded: coMention.nameAsRecorded,
                 script: coMention.nameScript,
-                against: candidates)
+                against: candidates, implied: implied)
             if dimension.score > best.score { best = dimension }
         }
         return best
@@ -357,7 +360,32 @@ public enum Matcher {
     ///    agreeing detail is a hypothesis, and independent agreement is what makes it
     ///    a conclusion.
     /// 4. **A sharp conflict penalty**, applied last so it cannot be averaged away.
+    ///
+    /// A spouse or parent who agrees only through an implied name (slice 99) is left out
+    /// where counting them would lower the result: naming the right wife loosely must not
+    /// make the right husband score below a record that doesn't name her at all.
     private static func aggregate(
+        breakdown: MatchBreakdown,
+        sourceAuthorityWeight: Int,
+        informationQualityWeight: Int
+    ) -> Int {
+        var readings = [breakdown]
+        for relation in [\MatchBreakdown.spouseName, \.parents]
+        where breakdown[keyPath: relation]?.kind == .knownVariant {
+            readings += readings.map {
+                var without = $0
+                without[keyPath: relation] = nil
+                return without
+            }
+        }
+        return readings.map {
+            rollUp(
+                breakdown: $0, sourceAuthorityWeight: sourceAuthorityWeight,
+                informationQualityWeight: informationQualityWeight)
+        }.max() ?? 0
+    }
+
+    private static func rollUp(
         breakdown: MatchBreakdown,
         sourceAuthorityWeight: Int,
         informationQualityWeight: Int

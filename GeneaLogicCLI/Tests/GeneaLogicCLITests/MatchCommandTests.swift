@@ -249,6 +249,24 @@ import Testing
             ).contains("not both"))
     }
 
+    /// A match on a married name nobody recorded has to say where the name came from, or
+    /// `known-variant` is unexplained (slice 99).
+    @Test func explainSaysAMarriedNameCameFromAPartner() throws {
+        let archive = try makeArchive()
+        let artifact = try addArtifact(archive)
+        let ref = try addMention(archive, on: artifact, name: "Gussie Feldberg")
+        let gussie = try addPerson(archive, given: "Gussie", surname: "Haskel")
+        let solomon = try addPerson(archive, given: "Solomon", surname: "Feldberg")
+        try engine(archive).addRelationship(
+            RelationshipDraft(
+                type: .couple, person1Uid: PersonID(solomon), person2Uid: PersonID(gussie)))
+
+        let lines = try run(
+            MatchExplainCommand.self,
+            [archive, "--artifact", artifact, "--mention", ref, "--person", gussie])
+        #expect(lines.contains("  name        known-variant 95  [partner-surname]"))
+    }
+
     // MARK: - explain
 
     /// The decomposed breakdown, one dimension per line — and an unassessed dimension

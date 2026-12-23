@@ -727,6 +727,16 @@ Standard** evidence model the research established:
   because each justifies itself with a conflict sentence; a relational zero explained
   nothing and dragged the mean silently, to the point that recording a **true**
   marriage could lower a **correct** pair's score.
+- **A couple implies names nobody recorded** (slice 99): each partner's given name with
+  the other's surname, so a record made after the wedding still finds a person stored under
+  a birth name. Both directions are tried, because a person's record has no sex and who
+  takes whose name varies by culture; once either surname is on the other's record, the
+  couple is settled and nothing is implied. Implied names are worked out while scoring and
+  never stored. A match on one is a `known-variant` with `nameAlgo` `partner-surname`, at
+  95% of what a stored name would score: someone stored under that very name ranks first,
+  unless the record also names the right partner. Spouse and parent names use them too; the
+  person↔person scorer doesn't, since it would offer to merge sisters-in-law who share a
+  given name.
 - **Conflict penalty**: a conflict on one field (same name + parents, birth year
   off by 10) drops confidence sharply and raises a review flag rather than being
   averaged away.

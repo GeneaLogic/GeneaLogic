@@ -23,10 +23,10 @@ import GeneaLogicModel
 /// vocabulary, so the choice was between reporting a near miss as `.phonetic` (a lie —
 /// no keyer matched it), as `.none` with a non-zero score (self-contradictory), or as
 /// `.within`, whose existing meaning is "inside a tolerance" and whose `delta` field
-/// is already there for exactly this shape of answer. ``MatchKind/knownVariant`` is
-/// deliberately never produced: it needs a name-variant table (the `Zelig`/`Sidney`
-/// case — one man's Yiddish name and the American one he took), which is out of scope
-/// for this slice.
+/// is already there for exactly this shape of answer. ``MatchKind/knownVariant`` means
+/// the name agreed with one the archive *implies* rather than one it stores: today, a
+/// partner's surname (slice 99). The `Zelig`/`Sidney` case — one man's Yiddish name and
+/// the American one he took — still needs a name-variant table.
 public enum NameMatching {
 
     /// Scores a recorded name against every name a person carries, returning the best.
@@ -62,6 +62,27 @@ public enum NameMatching {
             }
         }
         return (best, bestAlgorithm)
+    }
+
+    /// Scores a recorded name against a person's stored names **and** the ones a couple
+    /// implies for them (see ``ImpliedNames``), returning the best. A stored name wins a
+    /// tie.
+    ///
+    /// An implied name scores ``impliedPercent`` of what a stored one would. That ranks
+    /// someone stored under the very name the document uses above someone who might have
+    /// used it, while a record that also names the right partner still ranks the second
+    /// one first.
+    public static func score(
+        recorded: String,
+        script: String?,
+        against names: [PersonName],
+        implied: [PersonName]
+    ) -> (dimension: MatchDimension, algorithm: String?) {
+        let stored = score(recorded: recorded, script: script, against: names)
+        let guess = score(recorded: recorded, script: script, against: implied).dimension.score
+        let discounted = guess * impliedPercent / 100
+        guard discounted > stored.dimension.score else { return stored }
+        return (MatchDimension(kind: .knownVariant, score: discounted), partnerSurname)
     }
 
     /// Scores every name one person carries against every name another does, returning
@@ -193,6 +214,13 @@ public enum NameMatching {
     private static func scriptOf(_ text: String, in names: [PersonName]) -> String? {
         names.first { $0.resolvedText == text }?.script
     }
+
+    /// What `MatchBreakdown.nameAlgo` says when the name agreed only through a partner's
+    /// surname. Stored on links, so never respelled.
+    public static let partnerSurname = "partner-surname"
+
+    /// How much of its score an implied name keeps.
+    private static let impliedPercent = 95
 
     /// A phonetic hit never scores below this, however far the spellings drift.
     private static let phoneticFloor = 60
