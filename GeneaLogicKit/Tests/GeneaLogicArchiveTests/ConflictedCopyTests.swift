@@ -164,7 +164,9 @@ import Testing
         #expect(!onDisk.contains("Smyth"))
         #expect(reopened.person(withID: person.uid)?.names.first?.surname == "Smith")
         #expect(
-            try reopened.verifyIntegrity().issues.allSatisfy { $0.path != sidecar.lastPathComponent })
+            try reopened.verifyIntegrity().issues.allSatisfy {
+                $0.path != sidecar.lastPathComponent
+            })
     }
 
     @Test func aConflictedCopyOfAPersonIsReported() throws {
@@ -275,7 +277,7 @@ import Testing
     @Test func aDuplicatedArtifactFolderDoesNotDecideWhatTheArchiveServes() throws {
         let root = TestSupport.makeTempDirectory()
         let archive = try Archive.create(at: root)
-        let artifact = try archive.addArtifact(.sample(title: "Smith family portrait"))
+        _ = try archive.addArtifact(.sample(title: "Smith family portrait"))
         let slug = try #require(archive.artifacts().first?.slug)
 
         let folder = root.appendingPathComponent("artifacts/\(slug)")
@@ -500,7 +502,8 @@ import Testing
 
         let reopened = try Archive.open(at: root)
         #expect(reopened.artifact(withID: artifact.uid)?.title == "Smith family portrait")
-        #expect(conflictingPaths(try reopened.verifyIntegrity()) == ["artifacts/\(slug) 2/record.json"])
+        #expect(
+            conflictingPaths(try reopened.verifyIntegrity()) == ["artifacts/\(slug) 2/record.json"])
     }
 
     /// **The report names the loser the index actually rejected, not the one the

@@ -1,4 +1,4 @@
-import CSQLite
+import GeneaLogicCSQLite
 import Foundation
 
 /// A thin Swift wrapper around the vendored SQLite C API (`CSQLite`), scoped to

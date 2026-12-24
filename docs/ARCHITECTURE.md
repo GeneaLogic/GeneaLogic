@@ -918,7 +918,7 @@ platforms. Therefore:
   package.
 - **Checksums via `swift-crypto`** (Apple's cross-platform SHA-256), *not*
   `CryptoKit` (Apple-only).
-- **SQLite via a vendored amalgamation** (first-party `CSQLite` C target, the raw
+- **SQLite via a vendored amalgamation** (first-party `GeneaLogicCSQLite` C target, the raw
   SQLite C API) — decided by the Phase 1b spike (see §10 Resolved / `docs/spikes/sqlite-driver.md`);
   it's the only option that builds on the stock Linux harness and pins one SQLite
   version everywhere. The package must not leak the choice into its public API.
@@ -932,9 +932,9 @@ GeneaLogicKit/             (one Swift package)
   Sources/
     GeneaLogicModel/    Codable Sendable value types (Artifact, Person, Link, …). Foundation only.
     GeneaLogicArchive/  Open/create/save; atomic sidecar I/O; manifest & integrity (verify);
-                        the SQLite derived index (`ArchiveIndex` on CSQLite — NOT a separate
+                        the SQLite derived index (`ArchiveIndex` on SQLite — NOT a separate
                         module) behind the §5.1 lookup surface.
-    CSQLite/            Vendored SQLite amalgamation (C target) backing the index.
+    CSQLite/            Vendored SQLite amalgamation (C target `GeneaLogicCSQLite`) backing the index.
     GeneaLogicExtract/  Embedded-metadata extraction (EXIF/IPTC/GPS). Apple/ImageIO behind
                         `#if canImport(ImageIO)`; separate target, core does NOT depend on it.
     GeneaLogicMatch/    (Phase 3, not built) entity-resolution & confidence scoring. Pure fns.
@@ -942,6 +942,8 @@ GeneaLogicKit/             (one Swift package)
                         public API, with committed page images. Used by the app and `genea sample`.
   Tests/                round-trip, integrity, lookup, SQLite-index, extractor, … suites.
 
+Package.swift           The same package for consumers: SwiftPM takes a URL dependency's
+                        manifest from the repo root. Products only; a test keeps it in step.
 GeneaLogicCLI/          Separate top-level package: the `genea` CLI over the engine
                         (swift-argument-parser). NOT a target inside GeneaLogicKit.
 GeneaLogicApp/          Separate Xcode project: the SwiftUI Mac app (Phase 2).
@@ -1432,7 +1434,7 @@ The model deliberately leaves doors open so these don't require retrofits:
   a single mention-wide value cannot express — a death certificate is primary for
   the death it records and secondary for the birth it mentions.
 
-- **SQLite driver** — **vendor the SQLite amalgamation** as a first-party `CSQLite`
+- **SQLite driver** — **vendor the SQLite amalgamation** as a first-party `GeneaLogicCSQLite`
   C target (one `sqlite3.c`, our own module map, flags `SQLITE_ENABLE_FTS5` /
   `THREADSAFE=1` / `DQS=0`). Decided by the Phase 1b spike (`docs/spikes/sqlite-driver.md`):
   the stock Swift Linux image ships SQLite's runtime `.so` but **not** `sqlite3.h`

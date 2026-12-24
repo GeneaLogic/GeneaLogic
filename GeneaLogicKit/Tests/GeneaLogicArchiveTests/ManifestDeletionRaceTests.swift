@@ -26,7 +26,6 @@ import Testing
         return copy
     }
 
-
     private func manifest(at root: URL) throws -> Manifest {
         try GeneaLogicJSONCoding.decoder.decode(
             Manifest.self, from: Data(contentsOf: ArchiveLayout.manifestURL(in: root)))
@@ -81,7 +80,7 @@ import Testing
         #expect(!files.contains(path(of: staged.mineDeleted)), "the deletion was undone")
         #expect(files.contains(path(of: staged.otherEdited)))
 
-        let arrived = try #require(try archive.person(withID: staged.otherEdited))
+        let arrived = try #require(archive.person(withID: staged.otherEdited))
         #expect(arrived.names.contains { $0.surname == "OTHER-EDIT" })
     }
 
@@ -123,7 +122,7 @@ import Testing
         try TestSupport.deliver([path(of: alice)], from: other, to: mine)
         let landed = try Archive.open(at: mine)
         #expect(try landed.verifyIntegrity().isClean)
-        let restored = try #require(try landed.person(withID: alice))
+        let restored = try #require(landed.person(withID: alice))
         #expect(restored.names.contains { $0.surname == "THEIR-EDIT" })
     }
 
@@ -193,7 +192,8 @@ import Testing
         #expect(try manifest(at: mine).files.map(\.path).contains(path(of: theirs)))
         #expect(archive.deliveryIsInFlight)
         #expect(
-            try archive.verifyIntegrity().issues.contains(.awaitingDelivery(path: path(of: theirs))))
+            try archive.verifyIntegrity().issues.contains(.awaitingDelivery(path: path(of: theirs)))
+        )
     }
 
     /// **`settled` is not a record of what we deleted, and must not be read as
@@ -275,7 +275,8 @@ import Testing
 
         let files = try manifest(at: mine).files.map(\.path)
         #expect(!files.contains { $0.hasPrefix("artifacts/") }, "the artifact is still named")
-        #expect(try archive.verifyIntegrity().issues.allSatisfy { !$0.path.hasPrefix("artifacts/") })
+        #expect(
+            try archive.verifyIntegrity().issues.allSatisfy { !$0.path.hasPrefix("artifacts/") })
     }
 
     /// **But a payload whose record came back must come back with it**
@@ -307,7 +308,7 @@ import Testing
         try TestSupport.deliver(["manifest.json", record], from: other, to: mine)
 
         let archive = try Archive.open(at: mine)
-        let restored = try #require(try archive.artifact(withID: artifact))
+        let restored = try #require(archive.artifact(withID: artifact))
         #expect(restored.title == "EDITED ON OTHER", "their edit should win")
         #expect(
             restored.files.contains { $0.uid == file.entry.uid },

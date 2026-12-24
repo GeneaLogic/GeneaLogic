@@ -4825,6 +4825,21 @@ been two slices.
   answer was in the system's log, not the app's: `sharedfilelistd` and `CoreServicesUIAgent`.
   No unit test covers the access itself, since a test build relaxes the sandbox.
 
+- **101 — The engine by URL, and a quiet build** (engine manifests, tests, CI; no format change).
+  #17, #18. **Decided:** a second, products-only manifest at the repo root, since SwiftPM takes a
+  URL dependency's manifest only from there and refuses a symlink. **The invariant:** the two
+  change together (`RootManifestTests`), and `scripts/url-dependency-test.sh` builds the README's
+  own manifest and example by URL in CI, on both platforms. SQLite's 183 warnings went with
+  `.disableWarning("everything")` on its target alone, not #18's wrapper `.c`; SwiftPM has had
+  the setting since 6.2, and a URL dependency accepts it. The target is now `GeneaLogicCSQLite`,
+  because target names are shared across a consumer's whole graph. **swift-crypto moved from
+  3.15.1 to 5.4.0** (`from: "5.1.2"`): `from:` had held it below 4.0 for over a year, past three
+  advisories with no 3.x fix (none in SHA-256, all we use), and nothing said so. #145 is for
+  that. **Gotchas:** `try? #require(optional)` compiles to the form that never fails, so ten in
+  `TreeProjectionTests` checked nothing, and one test would have returned early and passed; the
+  "redundant" warning was the only sign. A package beside Vapor's main branch needs macOS 27 and
+  tools version 6.4, which is Vapor's floor, not ours.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

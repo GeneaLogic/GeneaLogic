@@ -24,6 +24,10 @@ xcodebuild -project GeneaLogicApp/GeneaLogicApp.xcodeproj -scheme GeneaLogicApp 
   `swift:6.3` image using Apple's [`container`](https://github.com/apple/container) (not
   Docker). CI runs macOS, Linux and the app on every push to `main` and every pull request
   against it.
+- **GeneaLogicKit has two manifests.** Build with `GeneaLogicKit/Package.swift`. The one at the
+  root repeats it without the tests, so other packages can depend on this repository by URL.
+  Change both together: `RootManifestTests` compares them, and
+  `scripts/url-dependency-test.sh` builds the README's example that way.
 - **Always pass the same `-derivedDataPath` to `xcodebuild`**, even for a quick compile
   check. A build left in Xcode's default DerivedData is a second app with the same bundle
   ID. The two then compete to handle `.genea` files, so `open some.genea` can launch a

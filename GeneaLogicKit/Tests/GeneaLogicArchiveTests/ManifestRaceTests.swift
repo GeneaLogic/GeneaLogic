@@ -26,7 +26,6 @@ import Testing
         return copy
     }
 
-
     private func manifest(at root: URL) throws -> Manifest {
         try GeneaLogicJSONCoding.decoder.decode(
             Manifest.self, from: Data(contentsOf: ArchiveLayout.manifestURL(in: root)))
@@ -87,7 +86,7 @@ import Testing
         let archive = try Archive.open(at: staged.mine)
         try addName("AFTER-MERGE", to: staged.mineEdited, in: archive)
 
-        let person = try #require(try archive.person(withID: staged.mineEdited))
+        let person = try #require(archive.person(withID: staged.mineEdited))
         #expect(person.names.contains { $0.surname == "MY-EDIT" }, "our edit survived")
         #expect(person.names.contains { $0.surname == "AFTER-MERGE" })
     }
@@ -98,8 +97,8 @@ import Testing
         let staged = try stageTheRace()
         let archive = try Archive.open(at: staged.mine)
 
-        let mineEdited = try #require(try archive.person(withID: staged.mineEdited))
-        let otherEdited = try #require(try archive.person(withID: staged.otherEdited))
+        let mineEdited = try #require(archive.person(withID: staged.mineEdited))
+        let otherEdited = try #require(archive.person(withID: staged.otherEdited))
         #expect(mineEdited.names.contains { $0.surname == "MY-EDIT" })
         #expect(otherEdited.names.contains { $0.surname == "OTHER-EDIT" })
     }

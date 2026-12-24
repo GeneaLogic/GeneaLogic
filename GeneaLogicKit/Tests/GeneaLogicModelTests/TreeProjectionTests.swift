@@ -192,16 +192,16 @@ struct TreeProjectionTests {
         #expect(union?.relationship == nil)
     }
 
-    @Test func childlessCoupleStillYieldsAUnionSoTheSpouseIsPlaced() {
+    @Test func childlessCoupleStillYieldsAUnionSoTheSpouseIsPlaced() throws {
         let layout = TreeProjection.hourglass(
             focus: person("me"),
             relationships: [couple("me", "spouse")]
         )
 
         #expect(placed(layout) == [person("me"), person("spouse")])
-        let union = try? #require(layout.unions.first)
-        #expect(union?.children.isEmpty == true)
-        #expect(union.map { Set($0.partners) } == [person("me"), person("spouse")])
+        let union = try #require(layout.unions.first)
+        #expect(union.children.isEmpty)
+        #expect(Set(union.partners) == [person("me"), person("spouse")])
     }
 
     @Test func aUnionIsKeyedIndependentlyOfWhichParentIsReachedFirst() {
@@ -234,7 +234,7 @@ struct TreeProjectionTests {
         #expect(union?.children == [person("kid")])
     }
 
-    @Test func parentsUnionCarriesTheChildOnTheAncestorSide() {
+    @Test func parentsUnionCarriesTheChildOnTheAncestorSide() throws {
         let layout = TreeProjection.hourglass(
             focus: person("me"),
             relationships: [
@@ -244,10 +244,10 @@ struct TreeProjectionTests {
             ]
         )
 
-        let union = try? #require(layout.unions.first)
-        #expect(union?.generation == -1)
-        #expect(union?.children == [person("me")])
-        #expect(union?.relationship == RelationshipID("REL-cp-dad-mum"))
+        let union = try #require(layout.unions.first)
+        #expect(union.generation == -1)
+        #expect(union.children == [person("me")])
+        #expect(union.relationship == RelationshipID("REL-cp-dad-mum"))
     }
 
     // MARK: - Relationship endpoint accessors
@@ -356,7 +356,7 @@ struct TreeProjectionTests {
         #expect(generation(of: "kidspouse", in: layout) == 1)
     }
 
-    @Test func theDepthCutStillStopsChildren() {
+    @Test func theDepthCutStillStopsChildren() throws {
         let layout = TreeProjection.hourglass(
             focus: person("me"),
             relationships: [
@@ -371,9 +371,9 @@ struct TreeProjectionTests {
         #expect(layout.node(for: person("grandkid")) == nil)
         // The union is still emitted for the couple bar, but reports no children,
         // so no edge points at a person who was never placed.
-        let union = try? #require(layout.unions.first { $0.partners.count == 2 })
-        #expect(union?.children.isEmpty == true)
-        #expect(union?.parentEdges.isEmpty == true)
+        let union = try #require(layout.unions.first { $0.partners.count == 2 })
+        #expect(union.children.isEmpty)
+        #expect(union.parentEdges.isEmpty)
     }
 
     @Test func everyUnionChildAndPartnerIsActuallyPlaced() {
@@ -402,7 +402,7 @@ struct TreeProjectionTests {
 
     // MARK: - Siblings (slice 44f)
 
-    @Test func siblingsSitBesideTheFocusInItsOwnGeneration() {
+    @Test func siblingsSitBesideTheFocusInItsOwnGeneration() throws {
         let layout = TreeProjection.hourglass(
             focus: person("me"),
             relationships: [
@@ -415,9 +415,9 @@ struct TreeProjectionTests {
 
         #expect(generation(of: "sis", in: layout) == 0)
         // The sibling joins the focus's own parent union rather than making a new one.
-        let parentUnion = try? #require(layout.unions.first { $0.generation == -1 })
-        #expect(parentUnion.map { Set($0.children) } == [person("me"), person("sis")])
-        #expect(parentUnion?.parentEdges.count == 4)
+        let parentUnion = try #require(layout.unions.first { $0.generation == -1 })
+        #expect(Set(parentUnion.children) == [person("me"), person("sis")])
+        #expect(parentUnion.parentEdges.count == 4)
     }
 
     @Test func aHalfSiblingHangsOnlyFromTheSharedParent() {
@@ -504,7 +504,7 @@ struct TreeProjectionTests {
 
     // MARK: - Parent edges
 
-    @Test func parentEdgesCarryTheStoredParentChildRecord() {
+    @Test func parentEdgesCarryTheStoredParentChildRecord() throws {
         // The seam that lets a renderer qualify an edge (adoptive, step, foster) from
         // the relationship's own facts, rather than drawing every parent line alike.
         let layout = TreeProjection.hourglass(
@@ -516,28 +516,28 @@ struct TreeProjectionTests {
             ]
         )
 
-        let union = try? #require(layout.unions.first { !$0.children.isEmpty })
+        let union = try #require(layout.unions.first { !$0.children.isEmpty })
         // One edge per asserted parent→child record — two parents, two edges.
-        #expect(union?.parentEdges.count == 2)
+        #expect(union.parentEdges.count == 2)
         #expect(
-            union.map { Set($0.parentEdges.map(\.relationship)) }
+            Set(union.parentEdges.map(\.relationship))
                 == [RelationshipID("REL-pc-dad-kid"), RelationshipID("REL-pc-mum-kid")]
         )
-        #expect(union?.parentEdges.allSatisfy { $0.child == person("kid") } == true)
+        #expect(union.parentEdges.allSatisfy { $0.child == person("kid") })
     }
 
-    @Test func ancestorSideAlsoCarriesParentEdges() {
+    @Test func ancestorSideAlsoCarriesParentEdges() throws {
         let layout = TreeProjection.hourglass(
             focus: person("me"),
             relationships: [parentChild("dad", "me"), parentChild("mum", "me")],
             descendantDepth: 0
         )
 
-        let union = try? #require(layout.unions.first)
-        #expect(union?.parentEdges.count == 2)
-        #expect(union?.parentEdges.allSatisfy { $0.child == person("me") } == true)
+        let union = try #require(layout.unions.first)
+        #expect(union.parentEdges.count == 2)
+        #expect(union.parentEdges.allSatisfy { $0.child == person("me") })
         #expect(
-            union.map { Set($0.parentEdges.map(\.parent)) } == [person("dad"), person("mum")]
+            Set(union.parentEdges.map(\.parent)) == [person("dad"), person("mum")]
         )
     }
 
@@ -712,7 +712,7 @@ struct TreeProjectionTests {
         #expect(layout.nodes.map(\.order).min() == 0)
     }
 
-    @Test func aParentPairIsCenteredOverItsChild() {
+    @Test func aParentPairIsCenteredOverItsChild() throws {
         let layout = TreeProjection.hourglass(
             focus: person("me"),
             relationships: [
@@ -723,10 +723,9 @@ struct TreeProjectionTests {
             descendantDepth: 0
         )
 
-        let me = try? #require(layout.node(for: person("me")))
-        let dad = try? #require(layout.node(for: person("dad")))
-        let mum = try? #require(layout.node(for: person("mum")))
-        guard let me, let dad, let mum else { return }
+        let me = try #require(layout.node(for: person("me")))
+        let dad = try #require(layout.node(for: person("dad")))
+        let mum = try #require(layout.node(for: person("mum")))
 
         #expect((dad.order + mum.order) / 2 == me.order)
         // The union's drop point sits on the same midpoint.
@@ -793,7 +792,7 @@ struct TreeProjectionTests {
         }
     }
 
-    @Test func aChildAlreadyPlacedAsASiblingsPartnerKeepsItsParentEdge() {
+    @Test func aChildAlreadyPlacedAsASiblingsPartnerKeepsItsParentEdge() throws {
         // The descendant-side twin of `everyPlacedAncestorIsConnectedToAChild`: two of
         // the focus's children marry each other, so the second is reached first as the
         // first one's partner. It is still the focus's child and must keep that edge,
@@ -808,9 +807,9 @@ struct TreeProjectionTests {
             ancestorDepth: 0
         )
 
-        let parentUnion = try? #require(layout.unions.first { $0.partners == [person("me")] })
-        #expect(parentUnion.map { Set($0.children) } == [person("sonA"), person("sonB")])
-        #expect(parentUnion?.parentEdges.count == 2)
+        let parentUnion = try #require(layout.unions.first { $0.partners == [person("me")] })
+        #expect(Set(parentUnion.children) == [person("sonA"), person("sonB")])
+        #expect(parentUnion.parentEdges.count == 2)
         // Both children sit one generation below, so neither is a cross-generation
         // arrival needing a repeat edge.
         #expect(generation(of: "sonB", in: layout) == 1)
