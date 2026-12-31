@@ -10,6 +10,12 @@
 	     The document icon is named twice, on the document type and on the exported
 	     type: each works alone on macOS 27, and the floor (26) is untested. It is a
 	     flat .icns, rendered by scripts/render-document-icon.swift (slice 88). -->
+	<!-- The whole version (`1.1.0-beta.1`) and the commit, from scripts/version.sh.
+	     Empty in a build that didn't go through it. See BuildVersion.swift. -->
+	<key>GeneaLogicVersion</key>
+	<string>$(GENEALOGIC_VERSION)</string>
+	<key>GeneaLogicCommit</key>
+	<string>$(GENEALOGIC_COMMIT)</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

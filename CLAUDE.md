@@ -71,7 +71,9 @@ handler, so `open some.genea` can launch a stale build or a second process while
 believe you are testing the fresh one (cost a debugging detour in 43c). If the app
 behaves as though your change isn't there, check `ps aux | grep /Contents/MacOS/GeneaLogic` for
 more than one distinct path, kill them, `rm -rf ~/Library/Developer/Xcode/DerivedData/GeneaLogicApp-*`,
-and rebuild to `-DD`. To *run* the app rather than test it, use the `run-genealogic-app`
+and rebuild to `-DD`. **An installed release always opens archives ahead of a development
+build** (the higher build number wins, slice 102), so with one installed, open an archive in
+yours with `open -a <path to the -DD app> some.genea`. To *run* the app rather than test it, use the `run-genealogic-app`
 skill, which wraps this.
 
 ## Non-negotiables (the contract)
@@ -165,7 +167,8 @@ skill, which wraps this.
   hand-test against), `render-sample-pages.swift` (the sample's page images; macOS), `render-document-icon.swift` (the `.genea` document icon; macOS), `linux-test.sh`, `update-sqlite.sh`, `kill-test.sh` (`kill -9` a `genea` mid-write, then
   check every open — slice 65's out-of-process half), `stage-50c-handtest.sh` (the four
   conflicted-copy shapes 50c's app hand-test starts from), `url-dependency-test.sh` (the README's
-  example, built against `HEAD` by URL; CI runs it), `scrub-check.sh` (no real
+  example, built against `HEAD` by URL; CI runs it), `version.sh` (which version `HEAD` is, and
+  the values that stamp a build with it; `version-test.sh` checks it, in CI), `scrub-check.sh` (no real
   family name in the tree; the denylist is private, outside the repo),
   `inspector-edge-repro/` (the SwiftUI bug behind slice 80's inspector workaround; its
   README says when the workaround can go).

@@ -227,16 +227,17 @@ so the rest of `0.1` fills the wait. *Settled 2026-12-07.*
      decision guard), [#114](https://github.com/GeneaLogic/GeneaLogic/issues/114) (archive access), [#111](https://github.com/GeneaLogic/GeneaLogic/issues/111) then [#63](https://github.com/GeneaLogic/GeneaLogic/issues/63) (Review's cost;
      [#63](https://github.com/GeneaLogic/GeneaLogic/issues/63)'s fix copies [#111](https://github.com/GeneaLogic/GeneaLogic/issues/111)'s pattern), [#115](https://github.com/GeneaLogic/GeneaLogic/issues/115) (Trash reads), and the rest of
      the milestone's.
-   - **The audit in CI ([#102](https://github.com/GeneaLogic/GeneaLogic/issues/102)),** so the guard runs on every PR rather than when
-     someone remembers.
    - **GeneaLogicKit as a SwiftPM URL dependency, with a quiet cold build**
      ([#17](https://github.com/GeneaLogic/GeneaLogic/issues/17), [#18](https://github.com/GeneaLogic/GeneaLogic/issues/18), one slice).
    - **The build pieces that need no certificate:** versioning from the tag
      ([#64](https://github.com/GeneaLogic/GeneaLogic/issues/64)), the embedded CLI ([#65](https://github.com/GeneaLogic/GeneaLogic/issues/65)), and the updater decision ([#68](https://github.com/GeneaLogic/GeneaLogic/issues/68)): it
      ships in the first build, or that build can't update itself.
-4. **When membership lands:** signing, notarization and the DMG in CI ([#67](https://github.com/GeneaLogic/GeneaLogic/issues/67)). It
-   produces `0.1`'s exit criterion (a stranger downloads the DMG, opens an archive, and
-   `genea` works in Terminal), so it is the last step.
+4. **Then** signing, notarization and the DMG in CI ([#67](https://github.com/GeneaLogic/GeneaLogic/issues/67)). *Membership landed
+   2026-12-31.* It produces `0.1`'s exit criterion (a stranger downloads the DMG, opens an
+   archive, and `genea` works in Terminal), so it is the last step of distribution.
+5. **The accessibility audit in CI ([#102](https://github.com/GeneaLogic/GeneaLogic/issues/102)) after that.** *Moved 2026-12-31:* it adds about 46
+   minutes a PR on GitHub's macOS runners, and those are scarce enough that jobs on the merges
+   of slices 98–101 were cancelled waiting for one. Until then it runs at a UI slice's hand-off.
 
 **Application Support differs between the sandboxed app and the unsandboxed CLI.** That
 is fine today, because everything they share lives in the package. Future shared

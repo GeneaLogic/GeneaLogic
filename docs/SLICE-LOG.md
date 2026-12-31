@@ -4840,6 +4840,21 @@ been two slices.
   "redundant" warning was the only sign. A package beside Vapor's main branch needs macOS 27 and
   tools version 6.4, which is Vapor's floor, not ours.
 
+- **102 — A build says what it is** (scripts, app, CLI; no format change; #64). `scripts/version.sh`
+  works out the version from the git tags, and stamps `xcodebuild` through build settings and
+  `genea` through the environment. **The invariant:** a version comes only from that script. A
+  build that skips it is `0.0.0 (0)`, a "development build", permanently: nobody bumps a checked-in
+  number, and it ranks below every release. **The build number is the full commit count,** since
+  `--first-parent` falls when a branch merges. Apple's version key takes numbers only, so a beta's
+  full version goes in `GeneaLogicVersion`. **Which copy opens a `.genea` file** (toy apps, macOS
+  27.3): the higher `CFBundleVersion`, not the version string and not the last one registered, but
+  only among copies launched at least once (`launch-disabled` in `lsregister -dump`). **Gotchas:**
+  `Context.gitInformation` in a manifest is cached with it, so it kept naming an old commit, while
+  an environment variable is noticed. A Swift target can't be given a string at build time, hence
+  the C target. The shell ignores a failure inside `$(…)` among a command's arguments, so a refused
+  release still built, unstamped (`/code-review`); the script runs the build itself now, after `--`.
+  The standard About panel drops the word "Version" when it is given an empty build.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

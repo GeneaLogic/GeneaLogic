@@ -34,8 +34,8 @@ package (plus swift-crypto) and codesigns with the App Sandbox entitlement.
 > `xcodebuild … build`.** Without the flag, the product lands in Xcode's *default*
 > DerivedData (`~/Library/Developer/Xcode/DerivedData/GeneaLogicApp-<hash>/…`) — a
 > **second `.app` with the same bundle id** (`app.genealogic.GeneaLogic`) at a
-> different path. That's how you end up with two builds fighting: the last one built
-> becomes the registered `.genea` handler, so `open some.genea` may launch a **stale**
+> different path. That's how you end up with two builds fighting: either one
+> can be the `.genea` handler, so `open some.genea` may launch a **stale**
 > build (or a *second process*) while you think you're testing the fresh one — the exact
 > trap that cost a debugging detour in slice 43c. The `-DD` path is stable (no hash), so
 > always build **and** launch from it. (Building from the **Xcode GUI** also uses default
@@ -129,14 +129,13 @@ Computer-use needs `request_access` for `GeneaLogic` first. To pick up a rebuild
 **reset** the running app and reopen the archive:
 
 ```bash
-pkill -9 -f '/Contents/MacOS/GeneaLogic'; open /tmp/X.genea
+pkill -9 -f '/Contents/MacOS/GeneaLogic'
+open -a ~/Library/Developer/GeneaLogicApp-DD/Build/Products/Debug/GeneaLogic.app /tmp/X.genea
 ```
 
-> `open X.genea` launches the **LaunchServices-registered handler** for `.genea`, which is
-> whatever build registered last — *not* guaranteed to be your latest `-DD` build if a
-> stray default-DerivedData build exists. To be certain you're running the fresh build,
-> launch the `.app` explicitly first (`open ~/Library/Developer/GeneaLogicApp-DD/…app`)
-> so that instance is running, or clear stray builds per the troubleshooting box above.
+> **Name the app with `-a`.** A plain `open X.genea` goes to the copy with the highest build
+> number among those launched before (slice 102). A development build's is 0, so an installed
+> release always wins, and between two development builds it isn't certain which does.
 
 For anything that **mutates** (create/edit/delete/link), use a **throwaway** archive
 (`genea create /tmp/X.genea`, add data in-app), and `rm -rf /tmp/X.genea` when done.

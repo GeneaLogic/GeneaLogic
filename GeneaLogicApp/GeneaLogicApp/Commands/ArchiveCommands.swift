@@ -15,6 +15,14 @@ struct ArchiveCommands: Commands {
     @State private var bookmarks = ArchiveBookmarks.shared
 
     var body: some Commands {
+        // The standard item and panel, with the version said in full (slice 102).
+        CommandGroup(replacing: .appInfo) {
+            Button("About GeneaLogic") {
+                NSApp.orderFrontStandardAboutPanel(
+                    options: BuildVersion.aboutPanelOptions(for: .current))
+            }
+        }
+
         CommandGroup(replacing: .newItem) {
             Button("New Archive…") { newArchive() }
                 .keyboardShortcut("n", modifiers: [.command])

@@ -3,6 +3,14 @@
 
 import PackageDescription
 
+// What `genea --version` prints. `scripts/version.sh --env` sets these three; a build without
+// them says so. Not `Context.gitInformation`: SwiftPM caches this manifest, so that kept
+// naming an old commit (slice 102). A change in the environment is noticed.
+let stamp = ["GENEALOGIC_VERSION", "GENEALOGIC_BUILD", "GENEALOGIC_COMMIT"]
+    .compactMap { Context.environment[$0] }
+let buildVersion =
+    stamp.count == 3 ? "\(stamp[0]) (\(stamp[1]), \(stamp[2]))" : "development build"
+
 let package = Package(
     name: "GeneaLogicCLI",
     platforms: [.macOS(.v26)],
@@ -23,9 +31,15 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.5.0"),
     ],
     targets: [
+        .target(
+            name: "CBuildVersion",
+            path: "Sources/CBuildVersion",
+            cSettings: [.define("GENEALOGIC_BUILD_VERSION", to: "\"\(buildVersion)\"")]
+        ),
         .executableTarget(
             name: "GeneaLogicCLI",
             dependencies: [
+                "CBuildVersion",
                 .product(name: "GeneaLogicArchive", package: "GeneaLogicKit"),
                 .product(name: "GeneaLogicModel", package: "GeneaLogicKit"),
                 .product(name: "GeneaLogicSample", package: "GeneaLogicKit"),
