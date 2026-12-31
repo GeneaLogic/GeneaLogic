@@ -119,6 +119,28 @@ enum AppTestSupport {
         await Self.wait(for: released)
     }
 
+    /// Runs `body` with the import or attach that `start` begins held after its first `count`
+    /// files, until `body` opens the gate or ends (slice 103).
+    ///
+    /// For a test that has to act partway through a batch. Watching from the main actor for a
+    /// file to land isn't enough: the batch runs on the write queue, and if the main actor
+    /// stalls just then, every file can land first (#147).
+    @MainActor
+    static func withBatch(
+        of model: ArchiveModel, heldAfter count: Int, start: () -> Void,
+        _ body: (BatchGate) async throws -> Void
+    ) async throws {
+        let gate = BatchGate(count: count)
+        model.afterEachFile = { gate.pass($0) }
+        defer {
+            model.afterEachFile = nil
+            gate.open()
+        }
+        start()
+        try #require(await poll(for: .seconds(30)) { gate.isHolding }, "the batch never got there")
+        try await body(gate)
+    }
+
     /// Polls `condition` until it holds or `timeout` of *running* time is spent,
     /// and returns whether it held.
     ///
@@ -166,6 +188,27 @@ enum AppTestSupport {
             }
         }
     }
+}
+
+/// Holds a batch of files at a known point. See `AppTestSupport.withBatch`.
+nonisolated final class BatchGate: Sendable {
+    private let count: Int
+    private let arrived = Mutex(false)
+    private let opened = DispatchSemaphore(value: 0)
+
+    init(count: Int) { self.count = count }
+
+    var isHolding: Bool { arrived.withLock { $0 } }
+
+    /// Called on the write queue, which waits here once `count` files are in.
+    func pass(_ added: Int) {
+        guard added == count else { return }
+        arrived.withLock { $0 = true }
+        opened.wait()
+    }
+
+    /// Opening it twice does no harm.
+    func open() { opened.signal() }
 }
 
 extension ArchiveModel {

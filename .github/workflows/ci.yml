@@ -24,11 +24,37 @@ concurrency:
 # name that changes with a toolchain bump would leave every PR waiting on a check that
 # no longer reports. The versions live in the steps (`swift --version`, `xcodebuild
 # -version`), where the log shows them.
+#
+# **A pull request that only changes docs skips the three required jobs** (slice 103), which
+# GitHub counts as passing them. It also counts a job as passed when it was skipped because
+# one it `needs` failed. So their `if:` runs them unless `Changes` said "docs only" outright:
+# if it fails, or is skipped as it is on `main`, they run. Not `paths-ignore`, which
+# leaves the required checks waiting for ever.
 jobs:
+  changes:
+    name: Changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.decide.outputs.docs_only }}
+    steps:
+      # The pull request merged into its base, and both parents. The first is the base.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - name: See whether only docs changed
+        id: decide
+        run: |
+          if scripts/docs-only.sh HEAD^1 HEAD; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
   # `macos-26`, not `macos-15`: both packages declare a macOS 26 platform floor (matched
   # to the app's own deployment target), which an older runner cannot build.
   macos:
     name: macOS packages
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
@@ -43,6 +69,8 @@ jobs:
 
   linux:
     name: Linux
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     container: swift:6.3
     steps:
@@ -57,6 +85,8 @@ jobs:
         run: scripts/url-dependency-test.sh
       - name: Say which version a build is
         run: scripts/version-test.sh
+      - name: Say when a pull request is docs only
+        run: scripts/docs-only-test.sh
 
   # The Mac app (GeneaLogicApp) is an Xcode project targeting macOS 26.5, so it
   # needs the macos-26 image and Xcode 26.5 (the default Xcode on that image is
@@ -74,6 +104,8 @@ jobs:
   # unlaunchable host.
   mac-app:
     name: macOS app
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5

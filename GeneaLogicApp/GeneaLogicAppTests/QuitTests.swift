@@ -58,24 +58,30 @@ import Testing
         let staged = try Staged(grace: .zero)
         defer { staged.cleanUp() }
         let id = try staged.addArtifact("Before")
-        let total = 300
-        let files = try staged.makeFiles(total)
+        let files = try staged.makeFiles(5)
         staged.panel.answer = { content in
-            guard case .adding(let added, _) = content.work, added > 0 else { return nil }
+            guard case .adding = content.work else { return nil }
             return .stopAdding
         }
 
-        staged.model.ingest(files)
-        staged.model.updateMetadata(of: id) { $0.title = "After" }
-        #expect(staged.quit() == .terminateLater)
-        #expect(await staged.reply() == true)
+        try await AppTestSupport.withBatch(
+            of: staged.model, heldAfter: 2,
+            start: {
+                staged.model.ingest(files)
+                staged.model.updateMetadata(of: id) { $0.title = "After" }
+            }
+        ) { gate in
+            #expect(staged.quit() == .terminateLater)
+            #expect(await AppTestSupport.poll { staged.pending.adding == nil })
+            gate.open()
+            #expect(await staged.reply() == true)
+        }
 
-        let landed = try staged.artifactsOnDisk() - 1
-        #expect(landed > 0 && landed < total)
+        #expect(try staged.artifactsOnDisk() - 1 == 2)
         #expect(try staged.titleOnDisk(id) == "After")
         #expect(staged.model.actionError == nil)
         #expect(staged.model.fileBatches.isEmpty)
-        #expect(staged.panel.shown.contains { $0.message.contains("of \(total) added") })
+        #expect(staged.panel.shown.contains { $0.message.contains("2 of 5 added") })
     }
 
     @Test func dontQuitLetsTheImportFinish() async throws {
@@ -106,23 +112,32 @@ import Testing
         let staged = try Staged(grace: .zero)
         defer { staged.cleanUp() }
         let id = try staged.addArtifact("Before")
-        let total = 300
-        let files = try staged.makeFiles(total)
+        let files = try staged.makeFiles(5)
+        // The edit behind the import waits for as long as the second panel takes to come up.
+        staged.archive.lockTimeout = 60
         staged.panel.answer = { content in
-            guard case .adding(let added, _) = content.work else { return .dontQuit }
-            return added > 0 ? .stopAdding : nil
+            if case .adding = content.work { .stopAdding } else { .dontQuit }
         }
 
-        staged.model.ingest(files)
-        // Enough behind the import for the second panel to come up.
-        for index in 0..<20 { staged.model.updateMetadata(of: id) { $0.title = "\(index)" } }
-        #expect(staged.quit() == .terminateLater)
-        #expect(await staged.reply() == false)
+        try await AppTestSupport.withBatch(
+            of: staged.model, heldAfter: 2,
+            start: {
+                staged.model.ingest(files)
+                staged.model.updateMetadata(of: id) { $0.title = "After" }
+            }
+        ) { gate in
+            try await AppTestSupport.withCompetitor(holdingTheLockAt: staged.root) {
+                #expect(staged.quit() == .terminateLater)
+                #expect(await AppTestSupport.poll { staged.pending.adding == nil })
+                gate.open()
+                #expect(await staged.reply() == false)
+            }
+        }
         #expect(await AppTestSupport.poll { staged.model.actionInfo != nil })
 
-        let left = total - (try staged.artifactsOnDisk() - 1)
         let notice = try #require(staged.model.actionInfo)
-        #expect(notice.hasPrefix("\(left) of \(total) files weren’t added"), "got: \(notice)")
+        #expect(notice.hasPrefix("3 of 5 files weren’t added"), "got: \(notice)")
+        #expect(try staged.artifactsOnDisk() - 1 == 2)
         #expect(staged.model.actionError == nil)
     }
 

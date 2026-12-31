@@ -93,13 +93,24 @@ final class PendingWrites {
 nonisolated final class FileBatch: Sendable {
     let total: Int
     private let state = Mutex((added: 0, isStopped: false))
+    /// `ArchiveModel.afterEachFile`.
+    private let afterEachFile: (@Sendable (Int) -> Void)?
 
-    init(total: Int) { self.total = total }
+    init(total: Int, afterEachFile: (@Sendable (Int) -> Void)? = nil) {
+        self.total = total
+        self.afterEachFile = afterEachFile
+    }
 
     var added: Int { state.withLock { $0.added } }
     var isStopped: Bool { state.withLock { $0.isStopped } }
 
-    func fileAdded() { state.withLock { $0.added += 1 } }
+    func fileAdded() {
+        let added = state.withLock {
+            $0.added += 1
+            return $0.added
+        }
+        afterEachFile?(added)
+    }
     func stop() { state.withLock { $0.isStopped = true } }
 
     /// The outcome of a file left out because the batch was stopped. Not a failure: the

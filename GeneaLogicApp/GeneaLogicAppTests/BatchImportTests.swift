@@ -53,25 +53,29 @@ import Testing
     /// the rest isn't waited for file by file, and the alert says how many.
     @Test func anImportThatRunsOutOfTimeStopsAndCountsWhatItLeftOut() async throws {
         let (model, root) = try AppTestSupport.makeModel(undo: false)
+        // Enough that waiting for each file left would take far longer than `cost` may.
         let total = 200
         let folder = try makeFiles(total)
         defer { cleanUp(root, folder.url) }
         let archive = try #require(model.archive)
         model.batchWait = 0.5
 
-        model.ingest(folder.files)
-        #expect(await AppTestSupport.poll { archive.artifacts().contains { $0.fileCount > 0 } })
-        let started = ContinuousClock.now
-        try await AppTestSupport.withCompetitor(holdingTheLockAt: root) {
-            await model.writesSettled()
+        var cost = Duration.zero
+        try await AppTestSupport.withBatch(
+            of: model, heldAfter: 2, start: { model.ingest(folder.files) }
+        ) { gate in
+            try await AppTestSupport.withCompetitor(holdingTheLockAt: root) {
+                let started = ContinuousClock.now
+                gate.open()
+                await model.writesSettled()
+                cost = ContinuousClock.now - started
+            }
         }
-        let cost = ContinuousClock.now - started
 
-        let landed = archive.artifacts().count { $0.fileCount > 0 }
-        #expect(landed > 0 && landed < total)
+        #expect(archive.artifacts().count { $0.fileCount > 0 } == 2)
         let message = try #require(model.actionError)
         #expect(
-            message.hasPrefix("\(total - landed) of \(total) files weren't added.\n\nAnother"),
+            message.hasPrefix("\(total - 2) of \(total) files weren't added.\n\nAnother"),
             "got: \(message)")
         #expect(cost < .seconds(20), "took \(cost): did it wait for every file?")
     }

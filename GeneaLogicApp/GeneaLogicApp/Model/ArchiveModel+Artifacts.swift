@@ -849,7 +849,7 @@ extension ArchiveModel {
     /// open: `mutate` refuses that one, so nothing would count it out.
     private func beginBatch(of urls: [URL]) -> FileBatch? {
         guard archive != nil else { return nil }
-        let batch = FileBatch(total: urls.count)
+        let batch = FileBatch(total: urls.count, afterEachFile: afterEachFile)
         fileBatches.append(batch)
         return batch
     }

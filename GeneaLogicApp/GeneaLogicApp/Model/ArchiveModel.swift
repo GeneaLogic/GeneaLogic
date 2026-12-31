@@ -91,6 +91,11 @@ final class ArchiveModel {
     /// the batch, for this long as well. Settable for tests only.
     var batchWait: TimeInterval = 60
 
+    /// Called on the write queue after each file an import or attach adds, with how many are
+    /// in; the archive's lock is free. For tests, which hold the batch here to act partway
+    /// through it (slice 103): watching for a file to land can come too late.
+    @ObservationIgnored var afterEachFile: (@Sendable (Int) -> Void)?
+
     /// The imports and attaches in flight or queued, for a held quit to count and stop
     /// (slice 97).
     @ObservationIgnored var fileBatches: [FileBatch] = []

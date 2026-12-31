@@ -23,7 +23,7 @@ xcodebuild -project GeneaLogicApp/GeneaLogicApp.xcodeproj -scheme GeneaLogicApp 
   Vapor server depends on. `scripts/linux-test.sh` runs the same suites in the official
   `swift:6.3` image using Apple's [`container`](https://github.com/apple/container) (not
   Docker). CI runs macOS, Linux and the app on every push to `main` and every pull request
-  against it.
+  against it, except one that changes only docs (`scripts/docs-only.sh` says which count).
 - **GeneaLogicKit has two manifests.** Build with `GeneaLogicKit/Package.swift`. The one at the
   root repeats it without the tests, so other packages can depend on this repository by URL.
   Change both together: `RootManifestTests` compares them, and
