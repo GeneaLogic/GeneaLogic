@@ -165,7 +165,8 @@ skill, which wraps this.
   hand-test against), `render-sample-pages.swift` (the sample's page images; macOS), `render-document-icon.swift` (the `.genea` document icon; macOS), `linux-test.sh`, `update-sqlite.sh`, `kill-test.sh` (`kill -9` a `genea` mid-write, then
   check every open — slice 65's out-of-process half), `stage-50c-handtest.sh` (the four
   conflicted-copy shapes 50c's app hand-test starts from), `url-dependency-test.sh` (the README's
-  example, built against `HEAD` by URL; CI runs it), `scrub-check.sh` (no real
+  example, built against `HEAD` by URL; CI runs it), `version.sh` (which version `HEAD` is, and
+  the values that stamp a build with it; `version-test.sh` checks it, in CI), `scrub-check.sh` (no real
   family name in the tree; the denylist is private, outside the repo),
   `inspector-edge-repro/` (the SwiftUI bug behind slice 80's inspector workaround; its
   README says when the workaround can go).

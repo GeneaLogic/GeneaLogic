@@ -42,8 +42,9 @@ Agreed 2026-12-31, all four as recommended.
 - **Tags** are plain versions, `0.1.0` or `1.1.0-beta.1`, with no `v`. The same tag is
   GeneaLogicKit's version for a package that depends on it by URL.
 - **The script prints** `0.1.0 (236, 183b864)`, or the same values as build settings or
-  environment variables. The version is the nearest tag behind `HEAD`; a final tag wins over a
-  beta on the same commit; with no tag yet it is `0.0.0`. Uncommitted changes add `, modified`.
+  environment variables. The version is the highest tag `HEAD` contains, and a final release is
+  higher than its betas; with no tag yet it is `0.0.0`. Uncommitted changes mark the commit
+  `183b864-modified`.
 - **It refuses a shallow clone.** With `--release` it also refuses unless `HEAD` is tagged and
   nothing is uncommitted. #67 uses that.
 - **The app's version is numbers only,** as Apple expects, so a beta carries `1.1.0` and its build

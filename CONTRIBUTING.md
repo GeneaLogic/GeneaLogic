@@ -36,6 +36,8 @@ xcodebuild -project GeneaLogicApp/GeneaLogicApp.xcodeproj -scheme GeneaLogicApp 
   `~/Library/Developer/Xcode/DerivedData/GeneaLogicApp-*`, and rebuild.
 - **Don't build the app into `/tmp`.** LaunchServices won't use an app in a temporary
   directory as a document handler, so opening a `.genea` from Finder silently fails.
+- **A build you make says it is a development build,** `0.0.0 (0)`. Releases are stamped from
+  their git tag by `scripts/version.sh`; its header shows how to stamp one of your own.
 - **Formatting** is `swift format` with the repo's [`.swift-format`](.swift-format):
   `swift format --in-place <files>`.
 
