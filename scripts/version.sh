@@ -6,9 +6,13 @@
 #
 # Usage:
 #   scripts/version.sh                      # 0.1.0 (236, 183b864)
-#   xcodebuild … $(scripts/version.sh --xcode) build
-#   env $(scripts/version.sh --env) swift build --package-path GeneaLogicCLI
+#   scripts/version.sh --xcode -- xcodebuild … build
+#   scripts/version.sh --env -- swift build --package-path GeneaLogicCLI
 #   scripts/version.sh --release …          # refuses unless HEAD is exactly what a tag says
+#
+# After `--` comes the build, which this runs with the values. Without it, the values are
+# printed. Don't write `xcodebuild … $(scripts/version.sh --xcode)`: the shell ignores a
+# failure in there, so a build that was refused goes ahead without a version.
 #
 # - The version is the highest tag HEAD contains: `0.1.0`, or `1.1.0-beta.1`, no `v`. A
 #   final release is higher than its betas. With no tag yet it is 0.0.0.
@@ -22,16 +26,26 @@ fail() { echo "version.sh: $*" >&2; exit 1; }
 
 format=line
 release=false
-for argument in "$@"; do
-  case "$argument" in
+runs_build=false
+while [ $# -gt 0 ]; do
+  case "$1" in
     --xcode) format=xcode ;;
     --env) format=env ;;
     --release) release=true ;;
-    *) fail "unknown option $argument (see the top of the script)" ;;
+    --) shift; runs_build=true; break ;;
+    *) fail "unknown option $1 (see the top of the script)" ;;
   esac
+  shift
 done
+if $runs_build; then
+  [ $# -gt 0 ] || fail "there is no command after --"
+  [ "$format" != line ] || fail "a command needs --xcode or --env, to say how it takes the version"
+fi
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# The build runs where the caller is, so only git is pointed at the repository.
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+git() { command git -C "$root" "$@"; }
+
 shallow="$(git rev-parse --is-shallow-repository)" || fail "the version comes from git, and this is not a clone"
 [ "$shallow" = false ] \
   || fail "this clone is shallow, so its commits can't be counted (git fetch --unshallow --tags)"
@@ -42,7 +56,8 @@ tag="$(git -c versionsort.suffix=- tag --merged HEAD --sort=-version:refname \
 version="${tag:-0.0.0}"
 build="$(git rev-list --count HEAD)"
 commit="$(git rev-parse --short=7 HEAD)"
-modified="$(git status --porcelain)"
+# Said outright, because the user's `status.showUntrackedFiles` can hide them.
+modified="$(git status --porcelain --untracked-files=normal)"
 [ -z "$modified" ] || commit="$commit-modified"
 
 if $release; then
@@ -53,18 +68,26 @@ if $release; then
 fi
 
 case "$format" in
-  line) echo "$version ($build, $commit)" ;;
+  line)
+    echo "$version ($build, $commit)"
+    exit
+    ;;
   # Apple wants numbers only in the app's version, so a beta is told apart by its build
   # number, and the whole version goes in a key of our own.
   xcode)
-    echo "MARKETING_VERSION=${version%%-*}"
-    echo "CURRENT_PROJECT_VERSION=$build"
-    echo "GENEALOGIC_VERSION=$version"
-    echo "GENEALOGIC_COMMIT=$commit"
+    values=("MARKETING_VERSION=${version%%-*}" "CURRENT_PROJECT_VERSION=$build"
+      "GENEALOGIC_VERSION=$version" "GENEALOGIC_COMMIT=$commit")
     ;;
   env)
-    echo "GENEALOGIC_VERSION=$version"
-    echo "GENEALOGIC_BUILD=$build"
-    echo "GENEALOGIC_COMMIT=$commit"
+    values=("GENEALOGIC_VERSION=$version" "GENEALOGIC_BUILD=$build"
+      "GENEALOGIC_COMMIT=$commit")
     ;;
 esac
+
+if ! $runs_build; then
+  printf '%s\n' "${values[@]}"
+elif [ "$format" = xcode ]; then
+  exec "$@" "${values[@]}"
+else
+  exec env "${values[@]}" "$@"
+fi

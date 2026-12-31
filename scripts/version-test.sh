@@ -53,7 +53,21 @@ expect "for the environment" \
 touch new-file
 expect "an untracked file" "0.1.0 (1, HASH-modified)"
 refuse "a release with uncommitted changes" "uncommitted" --release
+git config status.showUntrackedFiles no
+refuse "an untracked file that git is set to hide" "uncommitted" --release
+git config --unset status.showUntrackedFiles
+refuse "a refused release doesn't build" "uncommitted" --release --env -- touch built
+[ ! -e built ] || { echo "FAIL  the refused build ran"; failures=$((failures + 1)); }
 rm new-file
+
+expect "a build, stamped by its arguments" \
+  "built MARKETING_VERSION=0.1.0 CURRENT_PROJECT_VERSION=1 GENEALOGIC_VERSION=0.1.0 GENEALOGIC_COMMIT=HASH" \
+  --xcode -- echo built
+expect "a build, stamped by its environment" "0.1.0 1 HASH a b" \
+  --release --env -- sh -c 'echo "$GENEALOGIC_VERSION $GENEALOGIC_BUILD $GENEALOGIC_COMMIT $1"' sh "a b"
+refuse "a build that fails" "" --env -- false
+refuse "a command with no way to take the version" "needs --xcode or --env" -- echo built
+refuse "nothing to run" "no command" --env --
 
 commit two
 expect "past a tag" "0.1.0 (2, HASH)"

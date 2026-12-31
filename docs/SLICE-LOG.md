@@ -4851,7 +4851,9 @@ been two slices.
   only among copies launched at least once (`launch-disabled` in `lsregister -dump`). **Gotchas:**
   `Context.gitInformation` in a manifest is cached with it, so it kept naming an old commit, while
   an environment variable is noticed. A Swift target can't be given a string at build time, hence
-  the C target. The standard About panel drops the word "Version" when it is given an empty build.
+  the C target. The shell ignores a failure inside `$(…)` among a command's arguments, so a refused
+  release still built, unstamped (`/code-review`); the script runs the build itself now, after `--`.
+  The standard About panel drops the word "Version" when it is given an empty build.
 
 ## Carryovers and parked work
 

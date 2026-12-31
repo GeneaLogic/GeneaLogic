@@ -45,6 +45,9 @@ Agreed 2026-12-31, all four as recommended.
   environment variables. The version is the highest tag `HEAD` contains, and a final release is
   higher than its betas; with no tag yet it is `0.0.0`. Uncommitted changes mark the commit
   `183b864-modified`.
+- **It runs the build itself** (`version.sh --xcode -- xcodebuild …`), so a refusal stops the build.
+  Used as `$(…)` among a command's arguments, a refusal is ignored and the build goes out
+  unstamped (found in `/code-review`).
 - **It refuses a shallow clone.** With `--release` it also refuses unless `HEAD` is tagged and
   nothing is uncommitted. #67 uses that.
 - **The app's version is numbers only,** as Apple expects, so a beta carries `1.1.0` and its build
