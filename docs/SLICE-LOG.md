@@ -4855,6 +4855,21 @@ been two slices.
   release still built, unstamped (`/code-review`); the script runs the build itself now, after `--`.
   The standard About panel drops the word "Version" when it is given an empty build.
 
+- **103 — CI skips docs, and an import test stops racing** (CI, scripts, app tests; no format change;
+  #81, #147). A `Changes` job runs `scripts/docs-only.sh` on a PR, and the three required jobs skip
+  when it says "docs only". **The invariant:** only that explicit answer skips them. GitHub counts a
+  job as passed when it is skipped because one it `needs` failed, so `if: code == 'true'` would have
+  let a PR merge untested whenever `Changes` broke. A push to `main` always builds, since a docs merge
+  cancels the run of the code merge before it. `README.md` isn't skippable: tests read it. **#147's
+  cause:** the test watched from the main actor for a file to land, while the import ran on the write
+  queue, so a stalled main actor let the whole import finish. Two quit tests had the same race.
+  `ArchiveModel.afterEachFile` now holds a batch at a known file (`AppTestSupport.withBatch`).
+  **A test that acts partway through a batch holds it there; it doesn't watch for it.** **Gotchas:**
+  `git diff --name-only` lists a file moved out of the code only at its new path, so the script
+  passes `--no-renames`. A stall put right after `ingest` proves nothing, because the import starts from
+  the main actor too. Stalling the test app also times out other suites' edits, one of which puts up a
+  real alert that holds the run open until someone dismisses it.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

@@ -50,7 +50,8 @@ Agreed 2026-12-31, all four as recommended.
   runs on Linux. It isn't a required check, so the ruleset doesn't change.
 - **The hook runs between files,** with the archive's lock free, on the write queue. The tests
   always let go of it, also when they fail, or the import would hang.
-- **The tests then need about 5 files,** not 200 and 300. #147's took 97 seconds in CI.
+- **The quit tests then need 5 files,** not 300. #147's keeps its 200, because it also checks that
+  the files left aren't waited for one by one, but now only 2 are imported. It took 97 seconds in CI.
 - **`aStoppedImportIsReportedIfTheAppStays`** also needs an edit still waiting when the second panel
   comes up. It queues 20 and hopes; instead another process holds the archive.
 - **ROADMAP** gets the order: this, then the embedded CLI (104, #65), the updater (#68), and signing
