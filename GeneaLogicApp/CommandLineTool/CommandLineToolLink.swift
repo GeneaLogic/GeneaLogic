@@ -12,10 +12,14 @@ nonisolated struct CommandLineToolLink: Sendable {
 
     var tool: URL { app.appending(path: "Contents/Helpers/genea") }
 
+    /// Not once the app is moved while it is open: `app` is where it was launched from.
+    var toolIsThere: Bool { FileManager.default.isExecutableFile(atPath: tool.path) }
+
     // MARK: - What is there
 
     enum Existing: Equatable, Sendable {
         case nothing
+        /// And it works: the tool is there.
         case thisApp
         /// To another copy of the app, one that has moved, or something else altogether.
         case link(to: String)
@@ -29,7 +33,7 @@ nonisolated struct CommandLineToolLink: Sendable {
             let target = URL(filePath: written, relativeTo: link.deletingLastPathComponent())
             let leadsHere =
                 target.resolvingSymlinksInPath().path == tool.resolvingSymlinksInPath().path
-            return leadsHere ? .thisApp : .link(to: target.path)
+            return leadsHere && toolIsThere ? .thisApp : .link(to: target.path)
         }
         var isFolder: ObjCBool = false
         guard manager.fileExists(atPath: link.path, isDirectory: &isFolder) else {

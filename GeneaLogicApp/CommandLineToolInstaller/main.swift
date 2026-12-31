@@ -27,7 +27,7 @@ final class CommandLineToolInstaller: NSObject, NSXPCListenerDelegate, CommandLi
             .deletingLastPathComponent()
         let link = CommandLineToolLink(app: app)
         // The app checked these too, and what is on disk may have changed since.
-        guard FileManager.default.isExecutableFile(atPath: link.tool.path) else {
+        guard link.toolIsThere else {
             return (CommandLineToolInstallerService.failed, "This copy of GeneaLogic has no genea.")
         }
         guard link.existing != .folder else {

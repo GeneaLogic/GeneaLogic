@@ -67,6 +67,17 @@ import Testing
         #expect(alert.title.contains("Applications"))
     }
 
+    /// The link leads where this app was, and nothing is there now (`/code-review`).
+    @Test func anAppMovedWhileOpenIsReopenedFirst() throws {
+        let link = try makeLink()
+        try point(link, at: link.tool)
+        try FileManager.default.removeItem(at: link.app)
+        #expect(link.existing == .link(to: link.tool.path))
+        let alert = CommandLineToolAlert.before(link)
+        #expect(alert.action == nil)
+        #expect(alert.title.contains("open it again"))
+    }
+
     // MARK: - The command
 
     @Test(arguments: ["GeneaLogic.app", "My Apps/GeneaLogic 2.app", #"O'Brien's "$HOME" \ é.app"#])
@@ -143,6 +154,24 @@ import Testing
         #expect(shown.last?.message.contains("The disk is full.") == true)
     }
 
+    /// The command would make a link that leads nowhere, or one inside the folder.
+    @Test func aFailureGivesNoCommandThatCouldNotWork() async throws {
+        let moved = try makeLink()
+        var shown = await run(moved, answer: true) {
+            try? FileManager.default.removeItem(at: moved.app)
+            return .failed("This copy of GeneaLogic has no genea.")
+        }
+        #expect(shown.count == 2 && shown.last?.command == nil)
+
+        let blocked = try makeLink()
+        shown = await run(blocked, answer: true) {
+            try? FileManager.default.createDirectory(
+                at: blocked.link, withIntermediateDirectories: true)
+            return .failed("It is a folder.")
+        }
+        #expect(shown.count == 2 && shown.last?.command == nil)
+    }
+
     /// The disk decides, not the helper's reply.
     @Test func aLinkThatIsNotThereIsAFailureWhateverTheHelperSays() async throws {
         let link = try makeLink()
@@ -185,6 +214,8 @@ import Testing
         try FileManager.default.createDirectory(
             at: link.tool.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: link.tool)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o755], ofItemAtPath: link.tool.path)
         return link
     }
 

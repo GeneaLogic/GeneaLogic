@@ -27,6 +27,7 @@ struct CommandLineToolAlert: Equatable {
                     won’t stay connected. Move GeneaLogic, open it from there, and try again.
                     """)
         }
+        guard link.toolIsThere else { return moved }
         switch link.existing {
         case .nothing:
             return Self(
@@ -56,10 +57,23 @@ struct CommandLineToolAlert: Equatable {
                     """,
                 action: .replace(losesFile: true))
         case .folder:
-            return Self(
-                title: "The command line tool can’t be installed.",
-                message: "There is a folder at \(path). Move it somewhere else, and try again.")
+            return folder(link)
         }
+    }
+
+    private static let moved = Self(
+        title: "Quit GeneaLogic and open it again first.",
+        message: """
+            GeneaLogic was moved while it was open, so it can’t tell where its command line \
+            tool is now.
+            """)
+
+    private static func folder(_ link: CommandLineToolLink) -> Self {
+        Self(
+            title: "The command line tool can’t be installed.",
+            message: """
+                There is a folder at \(link.link.path). Move it somewhere else, and try again.
+                """)
     }
 
     static func installed(_ link: CommandLineToolLink) -> Self {
@@ -72,6 +86,9 @@ struct CommandLineToolAlert: Equatable {
     }
 
     static func failed(_ link: CommandLineToolLink, reason: String?) -> Self {
+        // The command would do what the helper wouldn't, and make a link that doesn't work.
+        guard link.toolIsThere else { return moved }
+        guard link.existing != .folder else { return folder(link) }
         let instead = "An administrator can install it by running this command in Terminal:"
         return Self(
             title: "The command line tool couldn’t be installed.",
