@@ -82,9 +82,10 @@ Agreed 2026-12-31, all four as recommended.
   unstamped one, to show the stamp doesn't linger.
 - **App tests:** the About text for a release, a beta and an unstamped build; and the test host
   itself is `0.0.0 (0)`.
-- **Which build opens an archive** (not known yet). Expected: the higher version. Against it, the
-  run skill's notes say the last one built wins, but both had the same version then. Checked with
-  a stamped build in `/Applications` and a development build made after it, each opened once and
-  quit. If the development build wins, that result goes to #67 and the bundle ID question.
+- **Which build opens an archive.** Measured on macOS 27.3 with toy apps that share a bundle ID:
+  the higher **build number** wins, whatever the version says and whichever was registered last,
+  **among the copies that have been launched**. One nobody has opened yet loses to one that has.
+  So a release wins from its first launch, over a development build made later too. The hand-test
+  confirms it with GeneaLogic itself.
 - **Hand-test (the user's):** the About window of both builds, and that check. The accessibility
   audit isn't run: it doesn't open the About window, and no other UI changes.

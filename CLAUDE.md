@@ -71,7 +71,9 @@ handler, so `open some.genea` can launch a stale build or a second process while
 believe you are testing the fresh one (cost a debugging detour in 43c). If the app
 behaves as though your change isn't there, check `ps aux | grep /Contents/MacOS/GeneaLogic` for
 more than one distinct path, kill them, `rm -rf ~/Library/Developer/Xcode/DerivedData/GeneaLogicApp-*`,
-and rebuild to `-DD`. To *run* the app rather than test it, use the `run-genealogic-app`
+and rebuild to `-DD`. **An installed release always opens archives ahead of a development
+build** (the higher build number wins, slice 102), so with one installed, open an archive in
+yours with `open -a <path to the -DD app> some.genea`. To *run* the app rather than test it, use the `run-genealogic-app`
 skill, which wraps this.
 
 ## Non-negotiables (the contract)
