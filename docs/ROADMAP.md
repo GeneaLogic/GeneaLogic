@@ -232,6 +232,9 @@ so the rest of `0.1` fills the wait. *Settled 2026-12-07.*
    - **The build pieces that need no certificate:** versioning from the tag
      ([#64](https://github.com/GeneaLogic/GeneaLogic/issues/64)), the embedded CLI ([#65](https://github.com/GeneaLogic/GeneaLogic/issues/65)), and the updater decision ([#68](https://github.com/GeneaLogic/GeneaLogic/issues/68)): it
      ships in the first build, or that build can't update itself.
+   - **The order for what is left of these** *(settled 2026-12-31)*: CI's own two issues first
+     ([#81](https://github.com/GeneaLogic/GeneaLogic/issues/81), [#147](https://github.com/GeneaLogic/GeneaLogic/issues/147), slice 103), since every later PR goes through it; then the
+     embedded CLI (slice 104), then the updater.
 4. **Then** signing, notarization and the DMG in CI ([#67](https://github.com/GeneaLogic/GeneaLogic/issues/67)). *Membership landed
    2026-12-31.* It produces `0.1`'s exit criterion (a stranger downloads the DMG, opens an
    archive, and `genea` works in Terminal), so it is the last step of distribution.
