@@ -4,7 +4,26 @@
 archive — a thin layer over `GeneaLogicArchive` (the engine, in `../GeneaLogicKit`)
 built with [swift-argument-parser](https://github.com/apple/swift-argument-parser).
 
-Build/run:
+## Installing it
+
+The Mac app has `genea` inside it. Choose **GeneaLogic ▸ Install Command Line Tool…**, and
+macOS asks for an administrator's password to link it at `/usr/local/bin/genea`. It updates
+with the app, and `genea --version` says the version the app does.
+
+Without the menu item, from Terminal:
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo ln -sfh /Applications/GeneaLogic.app/Contents/Helpers/genea /usr/local/bin/genea
+```
+
+**Link it, don't copy it:** the files `genea` needs are in the app, and a copy can't find them.
+To remove it, `sudo rm /usr/local/bin/genea`.
+
+`/usr/local/bin` is on every shell's `PATH`. A job that `launchd` or `cron` starts has no shell to
+set that up, so give it the full path.
+
+## Building it
 
 ```sh
 swift build --package-path GeneaLogicCLI

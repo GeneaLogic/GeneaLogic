@@ -4871,6 +4871,21 @@ been two slices.
   the main actor too. Stalling the test app also times out other suites' edits, one of which puts up a
   real alert that holds the run open until someone dismisses it.
 
+- **104 — `genea` comes with the app** (app, CLI, scripts, CI; no format change; #65). Xcode builds
+  `genea` into `Contents/Helpers`, and *Install Command Line Tool…* links it at
+  `/usr/local/bin/genea` after an admin prompt. **Why there:** a folder added to `PATH` in `~/.zshrc`
+  needs no password, but `zsh -c`, `zsh -lc` and `bash -lc` don't read it, so scripts and agents
+  would miss it. **The invariants:** `genea` is linked, never copied, since a copy can't find its
+  resources; an embedded `genea` reports its app's version, not its own stamp, which Xcode's cached
+  manifest leaves stale; and the helper that makes the link, an XPC service outside the sandbox,
+  takes no input. The app checks the disk afterwards and doesn't trust the helper's reply.
+  **Gotchas:** the test target linked the engine although it runs inside the app, so a `test` build
+  made it a framework in the build folder, and both the app and `genea` loaded it twice; the target
+  links nothing now, and takes the app's. `volumeIsReadOnlyKey` calls the system volume writable, so
+  the disk-image check asks `statfs`. An auto-created test plan turns coverage on even for a plain
+  `build`, and an instrumented `genea` drops a `default.profraw` wherever it runs. AppleScript is run
+  in the helper and not by `osascript`, whose name the password prompt would show.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the
