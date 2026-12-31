@@ -4859,7 +4859,8 @@ been two slices.
   #81, #147). A `Changes` job runs `scripts/docs-only.sh` on a PR, and the three required jobs skip
   when it says "docs only". **The invariant:** only that explicit answer skips them. GitHub counts a
   job as passed when it is skipped because one it `needs` failed, so `if: code == 'true'` would have
-  let a PR merge untested whenever `Changes` broke. A push to `main` always builds, since a docs merge
+  let a PR merge untested whenever `Changes` broke. (Cancelling the run while `Changes` is going is
+  safe too: the jobs waiting on it end as cancelled, which blocks the merge. Measured on PR 149.) A push to `main` always builds, since a docs merge
   cancels the run of the code merge before it. `README.md` isn't skippable: tests read it. **#147's
   cause:** the test watched from the main actor for a file to land, while the import ran on the write
   queue, so a stalled main actor let the whole import finish. Two quit tests had the same race.
