@@ -1,5 +1,4 @@
 import ArgumentParser
-import CBuildVersion
 
 /// `genea` — the headless command-line front-end for a GeneaLogic archive
 /// (Phase 1b, docs/slices/phase-0-1.md). Every subcommand operates on an on-disk archive
@@ -26,7 +25,7 @@ struct GeneaLogicCLI: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "genea",
         abstract: "A headless command-line front-end for a GeneaLogic archive.",
-        version: String(cString: genealogic_build_version()),
+        version: BuildVersion.current,
         subcommands: [
             CreateCommand.self,
             SampleCommand.self,

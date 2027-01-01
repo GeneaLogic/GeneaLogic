@@ -118,4 +118,9 @@ jobs:
             -project GeneaLogicApp/GeneaLogicApp.xcodeproj \
             -scheme GeneaLogicApp \
             -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             test CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
+      - name: Run the genea inside the app
+        run: |
+          scripts/embedded-cli-test.sh \
+            "$RUNNER_TEMP/DerivedData/Build/Products/Debug/GeneaLogic.app"

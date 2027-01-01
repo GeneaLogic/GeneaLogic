@@ -21,6 +21,10 @@ struct ArchiveCommands: Commands {
                 NSApp.orderFrontStandardAboutPanel(
                     options: BuildVersion.aboutPanelOptions(for: .current))
             }
+            // About the app, not an archive, so a plain item, as New Archive… is (slice 104).
+            Button("Install Command Line Tool…") {
+                Task { await CommandLineToolInstall.shared.run() }
+            }
         }
 
         CommandGroup(replacing: .newItem) {

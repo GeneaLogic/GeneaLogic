@@ -10,6 +10,8 @@
 		0183E7D02FDCA52D00F8EEA1 /* GeneaLogicArchive in Frameworks */ = {isa = PBXBuildFile; productRef = 0183E7D22FDCA52D00F8EEA1 /* GeneaLogicArchive */; };
 		0183E7D32FDCA52D00F8EEA1 /* GeneaLogicExtract in Frameworks */ = {isa = PBXBuildFile; productRef = 0183E7D42FDCA52D00F8EEA1 /* GeneaLogicExtract */; };
 		7400B0000000000000000001 /* GeneaLogicSample in Frameworks */ = {isa = PBXBuildFile; productRef = 7400B0000000000000000002 /* GeneaLogicSample */; };
+		104104010000000000000010 /* genea in Embed Command Line Tool */ = {isa = PBXBuildFile; productRef = 104104010000000000000011 /* genea */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		104104010000000000000012 /* CommandLineToolInstaller.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 104104010000000000000002 /* CommandLineToolInstaller.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,12 +29,45 @@
 			remoteGlobalIDString = 0183E7BA2FDCA52C00F8EEA1;
 			remoteInfo = GeneaLogicApp;
 		};
+		104104010000000000000008 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0183E7B32FDCA52C00F8EEA1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 104104010000000000000001;
+			remoteInfo = CommandLineToolInstaller;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		104104010000000000000013 /* Embed Command Line Tool */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				104104010000000000000010 /* genea in Embed Command Line Tool */,
+			);
+			name = "Embed Command Line Tool";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		104104010000000000000014 /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				104104010000000000000012 /* CommandLineToolInstaller.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0183E7BB2FDCA52C00F8EEA1 /* GeneaLogic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GeneaLogic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		052052010000000000000002 /* GeneaLogicAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GeneaLogicAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		089089010000000000000002 /* GeneaLogicAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GeneaLogicAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		104104010000000000000002 /* CommandLineToolInstaller.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = CommandLineToolInstaller.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -49,6 +84,16 @@
 		089089010000000000000003 /* GeneaLogicAppUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = GeneaLogicAppUITests;
+			sourceTree = "<group>";
+		};
+		104104010000000000000003 /* CommandLineToolInstaller */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CommandLineToolInstaller;
+			sourceTree = "<group>";
+		};
+		104104010000000000000015 /* CommandLineTool */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CommandLineTool;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -78,6 +123,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		104104010000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -85,6 +137,8 @@
 			isa = PBXGroup;
 			children = (
 				0183E7BD2FDCA52C00F8EEA1 /* GeneaLogicApp */,
+				104104010000000000000015 /* CommandLineTool */,
+				104104010000000000000003 /* CommandLineToolInstaller */,
 				089089010000000000000003 /* GeneaLogicAppUITests */,
 				0183E7BC2FDCA52C00F8EEA1 /* Products */,
 			);
@@ -96,6 +150,7 @@
 				0183E7BB2FDCA52C00F8EEA1 /* GeneaLogic.app */,
 				052052010000000000000002 /* GeneaLogicAppTests.xctest */,
 				089089010000000000000002 /* GeneaLogicAppUITests.xctest */,
+				104104010000000000000002 /* CommandLineToolInstaller.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -110,12 +165,17 @@
 				0183E7B72FDCA52C00F8EEA1 /* Sources */,
 				0183E7B82FDCA52C00F8EEA1 /* Frameworks */,
 				0183E7B92FDCA52C00F8EEA1 /* Resources */,
+				104104010000000000000013 /* Embed Command Line Tool */,
+				104104010000000000000014 /* Embed XPC Services */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				104104010000000000000016 /* PBXTargetDependency */,
+				104104010000000000000007 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				104104010000000000000015 /* CommandLineTool */,
 				0183E7BD2FDCA52C00F8EEA1 /* GeneaLogicApp */,
 			);
 			name = GeneaLogicApp;
@@ -145,10 +205,6 @@
 				052052010000000000000003 /* GeneaLogicAppTests */,
 			);
 			name = GeneaLogicAppTests;
-			packageProductDependencies = (
-				05205201000000000000000C /* GeneaLogicArchive */,
-				05205201000000000000000D /* GeneaLogicModel */,
-			);
 			productName = GeneaLogicAppTests;
 			productReference = 052052010000000000000002 /* GeneaLogicAppTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -173,6 +229,27 @@
 			productName = GeneaLogicAppUITests;
 			productReference = 089089010000000000000002 /* GeneaLogicAppUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		104104010000000000000001 /* CommandLineToolInstaller */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 104104010000000000000009 /* Build configuration list for PBXNativeTarget "CommandLineToolInstaller" */;
+			buildPhases = (
+				104104010000000000000004 /* Sources */,
+				104104010000000000000005 /* Frameworks */,
+				104104010000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				104104010000000000000015 /* CommandLineTool */,
+				104104010000000000000003 /* CommandLineToolInstaller */,
+			);
+			name = CommandLineToolInstaller;
+			productName = CommandLineToolInstaller;
+			productReference = 104104010000000000000002 /* CommandLineToolInstaller.xpc */;
+			productType = "com.apple.product-type.xpc-service";
 		};
 /* End PBXNativeTarget section */
 
@@ -206,6 +283,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				0183E7D12FDCA52D00F8EEA1 /* XCLocalSwiftPackageReference "../GeneaLogicKit" */,
+				104104010000000000000017 /* XCLocalSwiftPackageReference "../GeneaLogicCLI" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0183E7BC2FDCA52C00F8EEA1 /* Products */;
@@ -213,6 +291,7 @@
 			projectRoot = "";
 			targets = (
 				0183E7BA2FDCA52C00F8EEA1 /* GeneaLogicApp */,
+				104104010000000000000001 /* CommandLineToolInstaller */,
 				052052010000000000000001 /* GeneaLogicAppTests */,
 				089089010000000000000001 /* GeneaLogicAppUITests */,
 			);
@@ -235,6 +314,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		089089010000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		104104010000000000000006 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -265,6 +351,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		104104010000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -277,6 +370,15 @@
 			isa = PBXTargetDependency;
 			target = 0183E7BA2FDCA52C00F8EEA1 /* GeneaLogicApp */;
 			targetProxy = 089089010000000000000008 /* PBXContainerItemProxy */;
+		};
+		104104010000000000000007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 104104010000000000000001 /* CommandLineToolInstaller */;
+			targetProxy = 104104010000000000000008 /* PBXContainerItemProxy */;
+		};
+		104104010000000000000016 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = 104104010000000000000011 /* genea */;
 		};
 /* End PBXTargetDependency section */
 
@@ -537,6 +639,48 @@
 			};
 			name = Release;
 		};
+		10410401000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "CommandLineToolInstaller-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = GeneaLogic;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 The GeneaLogic Authors";
+				PRODUCT_BUNDLE_IDENTIFIER = app.genealogic.GeneaLogic.CommandLineToolInstaller;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		10410401000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "CommandLineToolInstaller-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = GeneaLogic;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 The GeneaLogic Authors";
+				PRODUCT_BUNDLE_IDENTIFIER = app.genealogic.GeneaLogic.CommandLineToolInstaller;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -576,12 +720,25 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		104104010000000000000009 /* Build configuration list for PBXNativeTarget "CommandLineToolInstaller" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10410401000000000000000A /* Debug */,
+				10410401000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
 		0183E7D12FDCA52D00F8EEA1 /* XCLocalSwiftPackageReference "../GeneaLogicKit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../GeneaLogicKit;
+		};
+		104104010000000000000017 /* XCLocalSwiftPackageReference "../GeneaLogicCLI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../GeneaLogicCLI;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -598,13 +755,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = GeneaLogicSample;
 		};
-		05205201000000000000000C /* GeneaLogicArchive */ = {
+		104104010000000000000011 /* genea */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = GeneaLogicArchive;
-		};
-		05205201000000000000000D /* GeneaLogicModel */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = GeneaLogicModel;
+			productName = genea;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

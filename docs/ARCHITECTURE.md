@@ -946,7 +946,8 @@ Package.swift           The same package for consumers: SwiftPM takes a URL depe
                         manifest from the repo root. Products only; a test keeps it in step.
 GeneaLogicCLI/          Separate top-level package: the `genea` CLI over the engine
                         (swift-argument-parser). NOT a target inside GeneaLogicKit.
-GeneaLogicApp/          Separate Xcode project: the SwiftUI Mac app (Phase 2).
+GeneaLogicApp/          Separate Xcode project: the SwiftUI Mac app (Phase 2). It embeds
+                        `genea` in Contents/Helpers (§7).
 ```
 
 > Originally the index and CLI were sketched as their own targets *inside* the
@@ -1202,6 +1203,13 @@ GeneaLogicKit.
 > window's access ends and when a drive mounts (`ArchiveBookmarks.reachRecentItems`, slice 100). Reopening a recent, and
 > restoring a window, follow its bookmark (`ArchiveAccessStore.restore`), so a moved or renamed archive opens where
 > it is now and its recent moves with it; a restored window takes the new URL as its value (slice 85c).
+>
+> **`genea` ships inside the app (slice 104),** at `Contents/Helpers/genea`, unsandboxed so that it
+> can open any path it is given. It is linked from `/usr/local/bin`, never copied, because its
+> resources are the app's. The sandboxed app can't make that link, so an XPC service without the
+> sandbox does (`CommandLineToolInstaller`), after an administrator's password. It is the one thing
+> the app has outside its sandbox, so **it takes no input**: it links the `genea` of the app it is in,
+> and nothing else.
 
 **Shipped so far (Phase 2, slices 1–10):** open/create + browse a `.genea`;
 drag-in / Add Media ingest via `GeneaLogicExtract` with read-only embedded-metadata
