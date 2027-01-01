@@ -35,7 +35,8 @@ updates with the app it is in (104).
      release. Dependabot can read the Xcode project's `Package.resolved`.
    - It comes through SwiftPM, to the app's project alone.
 2. **The app asks before it checks by itself,** on its second launch, which is Sparkle's default.
-   Until then GeneaLogic contacts nobody. Nothing about the Mac is sent. *The alternative:* on
+   Until then GeneaLogic contacts nobody. A check sends the app's version and, as any web
+   request does, the Mac's languages. *The alternative:* on
    from the start, which reaches more people but makes a connection nobody agreed to.
 3. **The feed is at `https://genealogic.app/appcast.xml`.** Every copy ever shipped keeps asking
    this address, so it should be one we can point anywhere. The DMGs can still live on GitHub
@@ -63,7 +64,7 @@ Agreed 2026-12-31: all six, as recommended.
   the release.
 - **Updates are verified before they are unpacked** (`SUVerifyUpdateBeforeExtraction`), which the
   signed feed requires. Changing the key later then needs a notarized DMG, which #67 makes.
-- **The key is the user's to make,** with Sparkle's `generate_keys`, once. The private half stays in
+- **The key is the user's to make,** with Sparkle's `generate_keys --account genealogic`, once. The private half stays in
   their Keychain, with a backup outside the Mac. Only the public half is checked in. A lost key can
   be replaced, as long as the Developer ID doesn't change in the same update.
 - **Before the first release the feed doesn't exist,** so a check says it failed. Only stamped
@@ -99,8 +100,8 @@ Agreed 2026-12-31: all six, as recommended.
 - **First, before the rest is built:** the sandboxed app installs an update with only those two
   exceptions, and an ad-hoc build, which is what CI makes, loads Sparkle. If either fails, the
   slice stops there and comes back to you.
-- **`scripts/update-test.sh`** rehearses an update: it builds two versions, signs the newer with a
-  throwaway key, and serves it from this Mac, so the older one finds it. It never touches the
+- **`scripts/update-test.sh`** rehearses an update: it makes two versions of one build, signs the newer
+  with a throwaway key, and serves it from this Mac, so the older one finds it. It never touches the
   real key or feed.
 - **App tests:** no updater in an unstamped build or under the UI tests; the settings in both
   states; and the built app has the feed address, a public key, and both exceptions.
