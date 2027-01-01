@@ -52,6 +52,14 @@ Where the project is going is in the [roadmap](docs/ROADMAP.md).
 
 A Vapor server for publishing an archive to the web is planned, not yet built.
 
+## What the app sends
+
+GeneaLogic has no accounts and no analytics. The Mac app itself connects to
+the internet only to look for updates to itself, and asks first, the second time you open
+it. A check sends the app's version and your Mac's preferred languages, and nothing about
+your archives. You can change your answer in **GeneaLogic ▸ Settings…**. A build you make
+yourself never checks.
+
 ## Requirements
 
 - **The Mac app:** macOS 26.5 and Xcode 26.5.

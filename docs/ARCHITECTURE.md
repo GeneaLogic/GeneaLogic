@@ -1208,8 +1208,17 @@ GeneaLogicKit.
 > can open any path it is given. It is linked from `/usr/local/bin`, never copied, because its
 > resources are the app's. The sandboxed app can't make that link, so an XPC service without the
 > sandbox does (`CommandLineToolInstaller`), after an administrator's password. It is the one thing
-> the app has outside its sandbox, so **it takes no input**: it links the `genea` of the app it is in,
+> of ours outside the sandbox, so **it takes no input**: it links the `genea` of the app it is in,
 > and nothing else.
+>
+> **The app updates itself with Sparkle (slice 105),** and only the app's Xcode project depends on
+> it. It asks `https://genealogic.app/appcast.xml`, which every copy ever shipped keeps asking, so
+> **that address never changes**. An update and the feed are both signed by the private half
+> of the key in `Info.plist`; a disk image notarized under our Developer ID can bring a new key, for
+> when the old one is lost. Sparkle's installer runs outside the sandbox, and reaches the app
+> through two entitlement exceptions. It ends the app with an ordinary quit, so slice 97 holds it
+> until everything is saved. **Only a build stamped by `scripts/version.sh` has an updater**
+> (`AppUpdater`). `scripts/update-test.sh` rehearses an update.
 
 **Shipped so far (Phase 2, slices 1–10):** open/create + browse a `.genea`;
 drag-in / Add Media ingest via `GeneaLogicExtract` with read-only embedded-metadata

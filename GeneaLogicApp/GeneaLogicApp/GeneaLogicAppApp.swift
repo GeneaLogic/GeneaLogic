@@ -68,6 +68,11 @@ struct GeneaLogicAppApp: App {
         .restorationBehavior(.disabled)
         .handlesExternalEvents(matching: [])
 
+        // Settings… (⌘,), which SwiftUI adds to the app menu (slice 105).
+        Settings {
+            SettingsView(updater: .shared)
+        }
+
         // Popped-out file previews (the inline preview pane's "open in a separate
         // window" action). Keyed by a `FilePreviewRequest` carrying a temp-copy URL;
         // restoration is disabled since that URL is session-only and a preview window
@@ -128,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self, selector: #selector(reachRecentItems),
             name: NSWorkspace.didMountNotification, object: nil)
 
+        ArchiveOpenCoordinator.shared.launchDidSettle = { AppUpdater.shared.start() }
         DispatchQueue.main.async { ArchiveOpenCoordinator.shared.launchDidFinish() }
         if UITestLaunch.isActive { openUITestSample() }
     }

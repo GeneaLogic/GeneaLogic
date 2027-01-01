@@ -4889,6 +4889,25 @@ been two slices.
   refused at once (the hand-test); `JoinExistingSession` gives it the app's. Asking for the right with
   interaction off doesn't tell the two apart: both answer -60007. `SessionGetInfo` does.
 
+- **105 — The app updates itself** (app, scripts; no format change; #68). Sparkle 2.11.2, through
+  SwiftPM and in the app's project alone, with *Check for Updates…* and the app's first Settings
+  window. Sparkle asks about automatic checks on the second launch; if the answer is no, its own
+  windows never offer them again, hence Settings. **The invariants:** the feed's address,
+  `genealogic.app/appcast.xml`, never changes, since every copy shipped keeps asking it; and only a
+  stamped build has an updater, or `0.0.0 (0)` would replace itself with the release. The private
+  key is the user's (`generate_keys --account genealogic`), and where releases are signed is #67's
+  to settle. **Measured:** a check sends the app's version and the Mac's languages; an install works
+  from the sandbox with the two `-spks`/`-spki` exceptions and no more; and it ends the app with a
+  quit event, so slice 97 holds it. `scripts/update-test.sh` rehearses all of it from two stamped
+  copies of one build, under a bundle id of its own. **From `/code-review`:** the updater's question
+  is a window, so it waits until the launch has decided on the welcome window
+  (`launchDidSettle`), which for an app that started hidden is when it is shown; and Sparkle reads
+  a badly signed feed after 20 days, which is kept, because it is how a lost key is survived.
+  **Gotchas:** `xcodebuild` asks for the keychain's `github.com` login to download a package's
+  binary; `-packageAuthorizationProvider netrc` stops it. The audit fails the contrast of the
+  Settings window's own title, which measures 6.3:1. Xcode 26.5's compiler, CI's, crashes on a method
+  passed straight to `Binding(set:)`, where 27.3's doesn't. Found on the way: #152, a race in a quit test.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the

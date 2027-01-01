@@ -234,7 +234,9 @@ so the rest of `0.1` fills the wait. *Settled 2026-12-07.*
      ships in the first build, or that build can't update itself.
    - **The order for what is left of these** *(settled 2026-12-31)*: CI's own two issues first
      ([#81](https://github.com/GeneaLogic/GeneaLogic/issues/81), [#147](https://github.com/GeneaLogic/GeneaLogic/issues/147), slice 103), since every later PR goes through it; then the
-     embedded CLI (slice 104), then the updater.
+     embedded CLI (slice 104), then the updater (slice 105). **Dependency alerts
+     ([#145](https://github.com/GeneaLogic/GeneaLogic/issues/145)) come straight after it,** before the first release:
+     Sparkle had nine security advisories in 2026.
 4. **Then** signing, notarization and the DMG in CI ([#67](https://github.com/GeneaLogic/GeneaLogic/issues/67)). *Membership landed
    2026-12-31.* It produces `0.1`'s exit criterion (a stranger downloads the DMG, opens an
    archive, and `genea` works in Terminal), so it is the last step of distribution.

@@ -16,6 +16,23 @@
 	<string>$(GENEALOGIC_VERSION)</string>
 	<key>GeneaLogicCommit</key>
 	<string>$(GENEALOGIC_COMMIT)</string>
+	<!-- The updater, Sparkle (slice 105). Every copy ever shipped asks this address, so it
+	     never changes. The key's private half signs each update and the feed, and the feed's
+	     signature needs the check before unpacking. Two of Sparkle's defaults are kept, so
+	     that a lost key can be replaced: a disk image notarized under our Developer ID may
+	     bring a new key, and a feed whose signature has failed for 20 days is read without
+	     its notes and links. Whether to check automatically is left out, so that Sparkle
+	     asks. -->
+	<key>SUFeedURL</key>
+	<string>https://genealogic.app/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>BwZarv2lz+ln7+Nb7wQ599sIcZC6xj+5OcoqZyFwMKk=</string>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireSignedFeed</key>
+	<true/>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

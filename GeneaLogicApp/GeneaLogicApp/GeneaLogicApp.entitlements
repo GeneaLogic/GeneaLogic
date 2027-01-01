@@ -19,9 +19,16 @@
 	     Quick Look draws Office documents as HTML in a WebKit view hosted in this
 	     process; its networking helper inherits this sandbox and exits at launch
 	     without this ("does not have permission to communicate with network
-	     resources"), so a .docx spun for ~30 s and fell back to a file card. The app
-	     itself opens no connections. -->
+	     resources"), so a .docx spun for ~30 s and fell back to a file card. The
+	     updater needs it too, and makes the app's only connections (slice 105). -->
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<!-- The updater's installer, which runs outside the sandbox, talks to the app
+	     through these two (slice 105). -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
 </dict>
 </plist>

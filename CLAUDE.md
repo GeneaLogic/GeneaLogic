@@ -169,7 +169,8 @@ skill, which wraps this.
   conflicted-copy shapes 50c's app hand-test starts from), `url-dependency-test.sh` (the README's
   example, built against `HEAD` by URL; CI runs it), `version.sh` (which version `HEAD` is, and
   the values that stamp a build with it; `version-test.sh` checks it, in CI), `embedded-cli-test.sh` (the
-`genea` inside a build of the app, and the app's signature; CI runs it), `docs-only.sh` (whether a
+`genea` inside a build of the app, and the app's signature; CI runs it), `update-test.sh` (an
+  update, found and installed from this Mac with a throwaway key), `docs-only.sh` (whether a
   PR changes only docs, so CI skips its builds; `docs-only-test.sh` checks it, in CI. **A test that
   starts reading a file on its list takes that file off it**), `scrub-check.sh` (no real
   family name in the tree; the denylist is private, outside the repo),

@@ -12,6 +12,7 @@
 		7400B0000000000000000001 /* GeneaLogicSample in Frameworks */ = {isa = PBXBuildFile; productRef = 7400B0000000000000000002 /* GeneaLogicSample */; };
 		104104010000000000000010 /* genea in Embed Command Line Tool */ = {isa = PBXBuildFile; productRef = 104104010000000000000011 /* genea */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		104104010000000000000012 /* CommandLineToolInstaller.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 104104010000000000000002 /* CommandLineToolInstaller.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		105105010000000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 105105010000000000000002 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -106,6 +107,7 @@
 				0183E7D02FDCA52D00F8EEA1 /* GeneaLogicArchive in Frameworks */,
 				0183E7D32FDCA52D00F8EEA1 /* GeneaLogicExtract in Frameworks */,
 				7400B0000000000000000001 /* GeneaLogicSample in Frameworks */,
+				105105010000000000000001 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -183,6 +185,7 @@
 				0183E7D22FDCA52D00F8EEA1 /* GeneaLogicArchive */,
 				0183E7D42FDCA52D00F8EEA1 /* GeneaLogicExtract */,
 				7400B0000000000000000002 /* GeneaLogicSample */,
+				105105010000000000000002 /* Sparkle */,
 			);
 			productName = GeneaLogicApp;
 			productReference = 0183E7BB2FDCA52C00F8EEA1 /* GeneaLogic.app */;
@@ -284,6 +287,7 @@
 			packageReferences = (
 				0183E7D12FDCA52D00F8EEA1 /* XCLocalSwiftPackageReference "../GeneaLogicKit" */,
 				104104010000000000000017 /* XCLocalSwiftPackageReference "../GeneaLogicCLI" */,
+				105105010000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0183E7BC2FDCA52C00F8EEA1 /* Products */;
@@ -742,6 +746,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		105105010000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		0183E7D22FDCA52D00F8EEA1 /* GeneaLogicArchive */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -758,6 +773,11 @@
 		104104010000000000000011 /* genea */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = genea;
+		};
+		105105010000000000000002 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 105105010000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

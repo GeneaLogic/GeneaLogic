@@ -138,6 +138,18 @@ struct KnownAuditIssue {
                 }
             }),
         KnownAuditIssue(
+            name: "The Settings window's title",
+            why: """
+                macOS names the Settings window and draws its title, in its own grey on the
+                title bar's material. The audit fails its contrast, though its own screenshot
+                of it measures 6.3:1, against the 4.5:1 it asks for (slice 105). Matched by
+                the text, so what the app draws in that window is still judged.
+                """,
+            matches: { issue, element, _ in
+                issue.auditType == .contrast && element?.elementType == .staticText
+                    && element?.value as? String == "GeneaLogic Settings"
+            }),
+        KnownAuditIssue(
             name: "AppKit's alert",
             why: """
                 A confirmation (Merge People…) is AppKit's alert, built from AppKit's own
