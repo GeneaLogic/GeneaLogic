@@ -26,6 +26,10 @@ final class ArchiveOpenCoordinator {
     var openArchive: (URL) -> Void = { _ in }
     var openWelcome: () -> Void = {}
     var closeWelcome: () -> Void = {}
+    /// Runs once the launch has brought up its windows. The updater starts here (slice 105):
+    /// its question is a window too, and one that came first would keep the welcome window
+    /// away.
+    var launchDidSettle: () -> Void = {}
 
     /// Whether the app has a window, on screen or in the Dock; and one in the Dock.
     private let hasWindows: @MainActor () -> Bool
@@ -105,6 +109,7 @@ final class ArchiveOpenCoordinator {
         } else {
             urls.forEach(show)
         }
+        launchDidSettle()
     }
 
     private func show(_ url: URL) {

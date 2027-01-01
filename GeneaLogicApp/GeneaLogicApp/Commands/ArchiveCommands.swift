@@ -13,6 +13,8 @@ struct ArchiveCommands: Commands {
     /// The persisted recents, read here so File ▸ Open Recent updates live as
     /// archives are opened (the store is `@Observable`).
     @State private var bookmarks = ArchiveBookmarks.shared
+    /// Read here so Check for Updates… is disabled while a check is going.
+    @State private var updater = AppUpdater.shared
 
     var body: some Commands {
         // The standard item and panel, with the version said in full (slice 102).
@@ -21,7 +23,10 @@ struct ArchiveCommands: Commands {
                 NSApp.orderFrontStandardAboutPanel(
                     options: BuildVersion.aboutPanelOptions(for: .current))
             }
-            // About the app, not an archive, so a plain item, as New Archive… is (slice 104).
+            // These two are about the app, not an archive, so they are plain items, as New
+            // Archive… is (slices 104, 105).
+            Button("Check for Updates…") { updater.checkNow() }
+                .disabled(!updater.canCheck)
             Button("Install Command Line Tool…") {
                 Task { await CommandLineToolInstall.shared.run() }
             }

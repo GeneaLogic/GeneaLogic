@@ -64,6 +64,18 @@ final class AccessibilityAuditTests: XCTestCase {
         audit("Trash, one artifact")
     }
 
+    /// A development build, so the checkboxes are off and the line that says why is there.
+    func testSettingsWindow() throws {
+        menu("GeneaLogic", "Settings…")
+        let settings = app.windows.containing(
+            .any, identifier: "Automatically check for updates"
+        ).firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "No Settings window opened")
+        audit("Settings window", subject: settings)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 5), "⌘W didn't close Settings")
+    }
+
     func testFilePreviewWindow() throws {
         select(.artifact, "Death of Sidney Feldberg, 1938")
         window.buttons["Open in separate window"].click()

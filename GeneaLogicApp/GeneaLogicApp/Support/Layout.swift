@@ -29,6 +29,9 @@ enum Layout {
     /// length.
     static let readableTextMaxWidth: CGFloat = 640
 
+    /// The Settings window, which fits its height to what it shows.
+    static let settingsWidth: CGFloat = 440
+
     /// Max width of a truncating file-name label in a compact file chip.
     static let fileNameChipMaxWidth: CGFloat = 160
 

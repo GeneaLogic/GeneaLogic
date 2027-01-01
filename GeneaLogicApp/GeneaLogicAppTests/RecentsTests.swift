@@ -758,6 +758,23 @@ final class WriteProbe {
         #expect(harness.welcomes == 0)
     }
 
+    /// The updater's question is a window, so it mustn't be there when the welcome window
+    /// is decided (slice 105).
+    @Test(arguments: [true, false])
+    func theLaunchSettlesOnceAfterItsWindows(opensArchive: Bool) {
+        let harness = Harness()
+        var settled: [Int] = []
+        harness.coordinator.launchDidSettle = {
+            settled.append(harness.welcomes + harness.opened.count)
+        }
+        if opensArchive { harness.coordinator.open(archive) }
+        harness.coordinator.launchDidFinish()
+        #expect(settled.isEmpty)
+        harness.coordinator.restorationDidFinish()
+        harness.finishLaunch()
+        #expect(settled == [1])
+    }
+
     /// The archive's window isn't up yet when the launch finishes, so this can't rest on
     /// the window list.
     @Test func aFinderOpenAtLaunchWaitsAndNeverShowsWelcome() {
