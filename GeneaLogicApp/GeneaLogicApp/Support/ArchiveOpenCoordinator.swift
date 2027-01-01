@@ -26,9 +26,9 @@ final class ArchiveOpenCoordinator {
     var openArchive: (URL) -> Void = { _ in }
     var openWelcome: () -> Void = {}
     var closeWelcome: () -> Void = {}
-    /// Runs once the launch has brought up its windows. The updater starts here (slice 105):
-    /// its question is a window too, and one that came first would keep the welcome window
-    /// away.
+    /// Runs once, when the launch has brought up its windows; for an app that started
+    /// hidden, when it is shown. The updater starts here (slice 105): its question is a
+    /// window too, and one that came first would keep the welcome window away.
     var launchDidSettle: () -> Void = {}
 
     /// Whether the app has a window, on screen or in the Dock; and one in the Dock.
@@ -109,7 +109,14 @@ final class ArchiveOpenCoordinator {
         } else {
             urls.forEach(show)
         }
-        launchDidSettle()
+        settleIfDecided()
+    }
+
+    private func settleIfDecided() {
+        guard !checkWhenShown else { return }
+        let settle = launchDidSettle
+        launchDidSettle = {}
+        settle()
     }
 
     private func show(_ url: URL) {
@@ -138,6 +145,7 @@ final class ArchiveOpenCoordinator {
         guard checkWhenShown else { return }
         checkWhenShown = false
         showWelcomeIfEmpty()
+        settleIfDecided()
     }
 
     /// An archive's window is up: one that was opened, or one restored.

@@ -775,6 +775,27 @@ final class WriteProbe {
         #expect(settled == [1])
     }
 
+    /// Started hidden, the welcome window is decided when the app is shown, and so is this.
+    @Test func aHiddenLaunchSettlesOnceItIsShown() {
+        let harness = Harness()
+        var settled: [Int] = []
+        harness.coordinator.launchDidSettle = { settled.append(harness.welcomes) }
+        harness.isHidden = true
+        harness.finishLaunch()
+        #expect(settled.isEmpty)
+
+        harness.isHidden = false
+        harness.coordinator.appDidUnhide()
+        #expect(settled == [1])
+
+        // Hidden, clicked in the Dock and shown again: not a second launch.
+        harness.isHidden = true
+        _ = harness.coordinator.reopen()
+        harness.isHidden = false
+        harness.coordinator.appDidUnhide()
+        #expect(settled == [1])
+    }
+
     /// The archive's window isn't up yet when the launch finishes, so this can't rest on
     /// the window list.
     @Test func aFinderOpenAtLaunchWaitsAndNeverShowsWelcome() {

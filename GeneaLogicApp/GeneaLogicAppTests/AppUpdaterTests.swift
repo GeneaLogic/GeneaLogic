@@ -100,7 +100,7 @@ import Testing
         #expect(info("SUFeedURL") as? String == "https://genealogic.app/appcast.xml")
     }
 
-    @Test func nothingIsTrustedUnsigned() throws {
+    @Test func updatesAndTheFeedAreSigned() throws {
         let key = try #require(info("SUPublicEDKey") as? String)
         #expect(Data(base64Encoded: key)?.count == 32, "There is no public key to check with")
         #expect(info("SUVerifyUpdateBeforeExtraction") as? Bool == true)

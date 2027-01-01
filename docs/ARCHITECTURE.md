@@ -1213,8 +1213,9 @@ GeneaLogicKit.
 >
 > **The app updates itself with Sparkle (slice 105),** and only the app's Xcode project depends on
 > it. It asks `https://genealogic.app/appcast.xml`, which every copy ever shipped keeps asking, so
-> **that address never changes**. An update and the feed both have to be signed by the private half
-> of the key in `Info.plist`. Sparkle's installer runs outside the sandbox, and reaches the app
+> **that address never changes**. An update and the feed are both signed by the private half
+> of the key in `Info.plist`; a disk image notarized under our Developer ID can bring a new key, for
+> when the old one is lost. Sparkle's installer runs outside the sandbox, and reaches the app
 > through two entitlement exceptions. It ends the app with an ordinary quit, so slice 97 holds it
 > until everything is saved. **Only a build stamped by `scripts/version.sh` has an updater**
 > (`AppUpdater`). `scripts/update-test.sh` rehearses an update.

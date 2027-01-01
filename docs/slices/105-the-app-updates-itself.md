@@ -44,6 +44,8 @@ updates with the app it is in (104).
    ties every installed copy to GitHub and to the repo's name.
 4. **The feed is signed too, not only the updates.** Otherwise someone who took over the site could
    hide an update or rewrite its notes, though never install anything. It uses the same key.
+   After 20 days of a feed that fails its signature, Sparkle reads it anyway, without the notes
+   and links, so that a lost key doesn't strand every copy.
    *The alternative:* sign only the updates.
 5. **A Settings window (⌘,), with the two update settings:** *Automatically check for updates* and
    *Automatically download and install updates*. It is the app's first, and
