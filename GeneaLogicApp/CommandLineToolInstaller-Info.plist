@@ -10,6 +10,10 @@
 		<!-- A real main thread, which NSAppleScript needs. -->
 		<key>RunLoopType</key>
 		<string>NSRunLoop</string>
+		<!-- The app's security session. A service gets one of its own otherwise, which can't
+		     show the password prompt: the right is refused at once. -->
+		<key>JoinExistingSession</key>
+		<true/>
 	</dict>
 </dict>
 </plist>

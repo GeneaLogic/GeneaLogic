@@ -4884,7 +4884,10 @@ been two slices.
   links nothing now, and takes the app's. `volumeIsReadOnlyKey` calls the system volume writable, so
   the disk-image check asks `statfs`. An auto-created test plan turns coverage on even for a plain
   `build`, and an instrumented `genea` drops a `default.profraw` wherever it runs. AppleScript is run
-  in the helper and not by `osascript`, whose name the password prompt would show.
+  in the helper and not by `osascript`, whose name the password prompt would show. An XPC service
+  has a security session of its own, which can't show a password prompt, so the admin right was
+  refused at once (the hand-test); `JoinExistingSession` gives it the app's. Asking for the right with
+  interaction off doesn't tell the two apart: both answer -60007. `SessionGetInfo` does.
 
 ## Carryovers and parked work
 

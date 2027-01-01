@@ -180,12 +180,16 @@ import Testing
     }
 
     /// The app these tests run in is a build like any other.
-    @Test func theAppHasItsToolAndItsHelper() {
+    @Test func theAppHasItsToolAndItsHelper() throws {
         let app = Bundle.main.bundleURL
         let tool = CommandLineToolLink(app: app).tool
         #expect(FileManager.default.isExecutableFile(atPath: tool.path))
         let helper = app.appending(path: "Contents/XPCServices/CommandLineToolInstaller.xpc")
-        #expect(Bundle(url: helper)?.bundleIdentifier == CommandLineToolInstallerService.name)
+        let bundle = try #require(Bundle(url: helper))
+        #expect(bundle.bundleIdentifier == CommandLineToolInstallerService.name)
+        // Without this it can't ask for a password (the hand-test).
+        let service = bundle.object(forInfoDictionaryKey: "XPCService") as? [String: Any]
+        #expect(service?["JoinExistingSession"] as? Bool == true)
     }
 
     // MARK: - Support
