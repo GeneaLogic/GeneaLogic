@@ -87,9 +87,9 @@ Agreed 2026-12-31: all six, as recommended.
 - **Commands:** *Check for Updates…* in the GeneaLogic menu, under About, a plain item like
   *Install Command Line Tool…*. *Settings…* (⌘,) in its standard place. No context menu or toolbar
   item. Both work with no window open.
-- **Keyboard:** the settings are two checkboxes in the Tab order, and Esc or ⌘W closes the window.
+- **Keyboard:** the settings are two switches in the Tab order, and Esc or ⌘W closes the window.
   The update windows are Sparkle's own.
-- **VoiceOver** reads each checkbox with its label, and the development-build line. Sparkle's
+- **VoiceOver** reads each switch with its label, and the development-build line. Sparkle's
   windows aren't in the accessibility audit, so the hand-test listens to them once.
 - **Undo:** nothing to undo.
 - **Restoration:** an update relaunches the app, and the archive windows come back as after any
