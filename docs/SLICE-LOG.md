@@ -4905,7 +4905,8 @@ been two slices.
   a badly signed feed after 20 days, which is kept, because it is how a lost key is survived.
   **Gotchas:** `xcodebuild` asks for the keychain's `github.com` login to download a package's
   binary; `-packageAuthorizationProvider netrc` stops it. The audit fails the contrast of the
-  Settings window's own title, which measures 6.3:1. Found on the way: #152, a race in a quit test.
+  Settings window's own title, which measures 6.3:1. Xcode 26.5's compiler, CI's, crashes on a method
+  passed straight to `Binding(set:)`, where 27.3's doesn't. Found on the way: #152, a race in a quit test.
 
 ## Carryovers and parked work
 

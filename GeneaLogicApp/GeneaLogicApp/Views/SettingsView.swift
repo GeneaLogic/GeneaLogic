@@ -24,11 +24,16 @@ struct SettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    // Closures, not the methods themselves: Xcode 26.5's compiler, which CI builds with,
+    // crashes on a method passed as `set`.
     private var checks: Binding<Bool> {
-        Binding(get: { updater.checksAutomatically }, set: updater.setChecksAutomatically)
+        Binding(
+            get: { updater.checksAutomatically }, set: { updater.setChecksAutomatically($0) })
     }
 
     private var installs: Binding<Bool> {
-        Binding(get: { updater.installsAutomatically }, set: updater.setInstallsAutomatically)
+        Binding(
+            get: { updater.installsAutomatically },
+            set: { updater.setInstallsAutomatically($0) })
     }
 }
