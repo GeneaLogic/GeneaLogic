@@ -23,7 +23,7 @@
 	<key>SUFeedURL</key>
 	<string>https://genealogic.app/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string></string>
+	<string>BwZarv2lz+ln7+Nb7wQ599sIcZC6xj+5OcoqZyFwMKk=</string>
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
