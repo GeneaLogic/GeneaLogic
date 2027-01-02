@@ -164,7 +164,9 @@ skill, which wraps this.
   and is the user's.
 - **The rigs are in `scripts/`**: `deliver.sh` (two machines, one archive, a
   delivery you step — the sync slices), `make-demo-archive.sh` (the sample archive, a throwaway to
-  hand-test against), `render-sample-pages.swift` (the sample's page images; macOS), `render-document-icon.swift` (the `.genea` document icon; macOS), `linux-test.sh`, `update-sqlite.sh`, `kill-test.sh` (`kill -9` a `genea` mid-write, then
+  hand-test against), `render-sample-pages.swift` (the sample's page images; macOS), `render-document-icon.swift` (the `.genea` document icon; macOS), `linux-test.sh`, `update-sqlite.sh`, `dependencies.sh` (whether a Swift package
+  has an advisory or a newer version, and `--update` for **all three lockfiles together**;
+  `dependencies-test.sh` checks it, in CI), `kill-test.sh` (`kill -9` a `genea` mid-write, then
   check every open — slice 65's out-of-process half), `stage-50c-handtest.sh` (the four
   conflicted-copy shapes 50c's app hand-test starts from), `url-dependency-test.sh` (the README's
   example, built against `HEAD` by URL; CI runs it), `version.sh` (which version `HEAD` is, and

@@ -1,0 +1,50 @@
+name: Dependencies
+
+# Files an issue when a Swift package we use has a security advisory (daily) or a newer version
+# (monthly). GitHub's own alerts are on too, but they missed the advisories this is for, and
+# Dependabot can't keep the three lockfiles together (slice 106). scripts/dependencies.sh has
+# the rules, and `--update` does the updating.
+#
+# GitHub turns a public repository's schedules off after 60 days without activity in it.
+
+on:
+  schedule:
+    - cron: '23 9 * * *'   # 09:23 UTC every day: advisories
+    - cron: '47 9 1 * *'   # 09:47 UTC on the 1st: versions as well
+  workflow_dispatch:
+  # A change to the check itself runs it against the real projects, and files nothing.
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/dependencies.yml
+      - scripts/dependencies.sh
+      - scripts/dependency-check.py
+
+permissions:
+  contents: read
+  issues: write
+
+# One at a time, so two runs can't file the same issue.
+concurrency:
+  group: dependencies-${{ github.ref }}
+
+jobs:
+  check:
+    name: Check dependencies
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check, and file nothing
+        if: github.event_name == 'pull_request'
+        # 1 means it found something, which isn't this pull request's problem.
+        run: scripts/dependencies.sh --check || [ $? -eq 1 ]
+      - name: File advisories
+        if: github.event_name != 'pull_request'
+        run: scripts/dependencies.sh --file-advisories
+      - name: File newer versions
+        if: >-
+          !cancelled() && github.event_name != 'pull_request'
+          && github.event.schedule != '23 9 * * *'
+        run: scripts/dependencies.sh --file-versions

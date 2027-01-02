@@ -4,8 +4,8 @@ The `GeneaLogicCSQLite` target: a first-party C target wrapping the **vendored S
 `GeneaLogicArchive` for the `.index/index.sqlite` derived index
 (ARCHITECTURE.md §5, §10 "Resolved" — SQLite driver).
 
-- **Pinned version:** SQLite **3.53.4**
-- **Source:** `https://sqlite.org/2026/sqlite-amalgamation-3530400.zip`
+- **Pinned version:** SQLite **3.55.0**
+- **Source:** `https://sqlite.org/2026/sqlite-amalgamation-3550000.zip`
   (`sqlite3.c` + `sqlite3.h`, copied in verbatim)
 - **Why vendored, not system/GRDB:** see
   [`docs/spikes/sqlite-driver.md`](../../../docs/spikes/sqlite-driver.md) — the

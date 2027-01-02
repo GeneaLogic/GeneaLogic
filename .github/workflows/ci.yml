@@ -66,6 +66,9 @@ jobs:
         run: swift test --package-path GeneaLogicCLI
       - name: Use GeneaLogicKit by URL, as the README does
         run: scripts/url-dependency-test.sh
+      # Here and not on Linux, whose image has no Python.
+      - name: Say when a dependency needs updating
+        run: scripts/dependencies-test.sh
 
   linux:
     name: Linux

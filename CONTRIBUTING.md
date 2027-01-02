@@ -28,6 +28,10 @@ xcodebuild -project GeneaLogicApp/GeneaLogicApp.xcodeproj -scheme GeneaLogicApp 
   root repeats it without the tests, so other packages can depend on this repository by URL.
   Change both together: `RootManifestTests` compares them, and
   `scripts/url-dependency-test.sh` builds the README's example that way.
+- **Update Swift packages with `scripts/dependencies.sh --update`,** on a Mac. The engine, the
+  CLI and the app each have a lockfile, and it updates all three: `DependencyPinsTests` fails
+  if they disagree. `--check` says what is behind or has a security advisory. SQLite is
+  vendored, and has `scripts/update-sqlite.sh`.
 - **Always pass the same `-derivedDataPath` to `xcodebuild`**, even for a quick compile
   check. A build left in Xcode's default DerivedData is a second app with the same bundle
   ID. The two then compete to handle `.genea` files, so `open some.genea` can launch a
