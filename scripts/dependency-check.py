@@ -4,7 +4,8 @@ It reads every checked-in Package.resolved, so a new dependency is covered witho
 each package it asks the project itself, on GitHub, for its tags and its published advisories.
 GitHub's own alerts read a database that lists only some of those (slice 106).
 
-**If it can't tell, it fails.** It never reports "nothing found" for a project it couldn't read.
+**If it can't tell, it fails**, after it has dealt with the projects it could read. It never
+reports "nothing found" for the others.
 """
 
 import json
@@ -16,11 +17,32 @@ import tempfile
 
 ADVISORY_LABEL = "dependency-advisory"
 UPDATE_LABEL = "dependency-update"
-VERSION = re.compile(r"(?<![\w.-])v?(\d+(?:\.\d+)+)(?:-([0-9A-Za-z.-]*[0-9A-Za-z]))?")
+# A pre-release starts with a letter here, so "5.1.2-5.2.0" isn't taken for one.
+VERSION = re.compile(r"(?<![\w.-])v?(\d+(?:\.\d+)+)(?:-([A-Za-z](?:[0-9A-Za-z.-]*[0-9A-Za-z])?))?")
 
 
 class CannotTell(Exception):
     pass
+
+
+FAILURES = (CannotTell, OSError, ValueError, KeyError, TypeError, AttributeError)
+
+
+def report(error, subject="the dependencies"):
+    reason = error if isinstance(error, CannotTell) else repr(error)
+    print(f"Couldn't check {subject}: {reason}", file=sys.stderr)
+
+
+def each_project(action):
+    """Runs `action` for every project, and returns the ones it failed for."""
+    failed = []
+    for repository, ours in pins().items():
+        try:
+            action(repository, ours)
+        except FAILURES as error:
+            report(error, repository)
+            failed.append(repository)
+    return failed
 
 
 def run(*command, stdin=None):
@@ -94,7 +116,8 @@ def advisories(repository, ours):
     """The ones our version isn't known to be clear of.
 
     The affected ranges are free text ("All", "4.0.0 - 4.3.0"), so they aren't read. We are
-    clear at or above every version named as fixed, and not clear if none is named.
+    clear at or above every version named as fixed. We are not clear if none is named, or if
+    the text has a number left over that we couldn't read as a version ("1.9.6 and 3.x").
     """
     for advisory in published_advisories(repository):
         if advisory.get("withdrawn_at"):
@@ -102,18 +125,19 @@ def advisories(repository, ours):
         ghsa = advisory["ghsa_id"]
         if not re.fullmatch(r"GHSA(-[0-9a-z]{4}){3}", ghsa):
             raise CannotTell(f"{repository} has an advisory with an odd ID")
-        fixed, all_named = [], True
+        fixed, readable = [], True
         for package in advisory.get("vulnerabilities") or [{}]:
-            named = [m.group(0) for m in VERSION.finditer(package.get("patched_versions") or "")]
-            all_named = all_named and bool(named)
+            text = package.get("patched_versions") or ""
+            named = [match.group(0) for match in VERSION.finditer(text)]
+            readable = readable and bool(named) and not re.search(r"\d", VERSION.sub("", text))
             fixed += named
-        if all_named and all(order(ours) >= order(version) for version in fixed):
+        if readable and all(order(ours) >= order(version) for version in fixed):
             continue
         severity = advisory.get("severity")
         yield {
             "id": ghsa,
             "severity": severity if severity in ("low", "medium", "high", "critical") else "unrated",
-            "fixed": sorted(set(fixed), key=order),
+            "fixed": sorted(set(fixed), key=order) if readable else [],
             "url": f"https://github.com/{repository}/security/advisories/{ghsa}",
         }
 
@@ -144,20 +168,26 @@ def describe_newer(repository, ours, allowed, new_major):
 
 
 def describe_fix(advisory):
-    return f"fixed in {', '.join(advisory['fixed'])}" if advisory["fixed"] else "no fix named"
+    return f"fixed in {', '.join(advisory['fixed'])}" if advisory["fixed"] else "no clear fix named"
 
 
 def check():
-    something = False
-    for repository, ours in pins().items():
-        lines = [f"{repository} {ours}: {a['severity']} advisory, {describe_fix(a)}: {a['url']}"
-                 for a in advisories(repository, ours)]
+    found = []
+
+    def look(repository, ours):
+        before = len(found)
+        for advisory in advisories(repository, ours):
+            found.append(f"{repository} {ours}: {advisory['severity']} advisory, "
+                         f"{describe_fix(advisory)}: {advisory['url']}")
+            print(found[-1])
         allowed, new_major = newer(repository, ours)
         if allowed or new_major:
-            lines.append(describe_newer(repository, ours, allowed, new_major))
-        something = something or bool(lines)
-        print("\n".join(lines) or f"{repository} {ours}: current, no advisories")
-    return 1 if something else 0
+            found.append(describe_newer(repository, ours, allowed, new_major))
+            print(found[-1])
+        if len(found) == before:
+            print(f"{repository} {ours}: current, no advisories")
+
+    return 2 if each_project(look) else 1 if found else 0
 
 
 def file_issue(title, body, label):
@@ -184,7 +214,8 @@ def file_advisories():
     """
     filed = " ".join(i["title"] for i in issues(
         ADVISORY_LABEL, "A dependency has a security advisory", "all"))
-    for repository, ours in pins().items():
+
+    def file(repository, ours):
         for advisory in advisories(repository, ours):
             if advisory["id"] in filed:
                 print(f"{advisory['id']} is filed already.")
@@ -199,18 +230,23 @@ def file_advisories():
                 "it won't be filed again.\n\n"
                 "_Filed automatically by the Dependencies workflow._",
                 ADVISORY_LABEL)
-    return 0
+
+    return 2 if each_project(file) else 0
 
 
 def file_versions():
     lines = []
-    for repository, ours in pins().items():
+
+    def look(repository, ours):
         allowed, new_major = newer(repository, ours)
         if allowed or new_major:
             lines.append("- " + describe_newer(repository, ours, allowed, new_major))
+
+    failed = each_project(look)
     if not lines:
-        print("Every dependency is current.")
-        return 0
+        print("Nothing newer was found.")
+        return 2 if failed else 0
+    lines += [f"- {repository}: couldn't be checked" for repository in failed]
     title = "Swift dependencies are behind"
     body = ("\n".join(lines) + "\n\nRun `scripts/dependencies.sh --update` on a Mac, which updates "
             "all three lockfiles, then test both packages and the app.\n\n"
@@ -222,7 +258,7 @@ def file_versions():
         print(f"Refreshed issue {existing[0]['number']}.")
     else:
         file_issue(title, body, UPDATE_LABEL)
-    return 0
+    return 2 if failed else 0
 
 
 if __name__ == "__main__":
@@ -230,7 +266,6 @@ if __name__ == "__main__":
               "--file-versions": file_versions}[sys.argv[1]]
     try:
         sys.exit(action())
-    except (CannotTell, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        print(f"Couldn't check the dependencies: {error!r}" if not isinstance(error, CannotTell)
-              else f"Couldn't check the dependencies: {error}", file=sys.stderr)
+    except FAILURES as error:
+        report(error)
         sys.exit(2)

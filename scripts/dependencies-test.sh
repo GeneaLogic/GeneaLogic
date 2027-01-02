@@ -98,13 +98,17 @@ project lib 2.11.2 "$(advisory 0001 '<= 2.11.2' 2.11.3)"
 try --check; expect "an advisory" 1 "high advisory, fixed in 2.11.3" \
   "https://github.com/some/lib/security/advisories/GHSA-aaaa-bbbb-0001"
 project lib 2.11.2 "$(advisory 0001 All null)"
-try --check; expect "one with no fix" 1 "no fix named"
+try --check; expect "one with no fix" 1 "no clear fix named"
 project lib 2.11.2 "$(advisory 0001 All 'see section 4')"
-try --check; expect "one whose fix is only words" 1 "no fix named"
+try --check; expect "one whose fix is only words" 1 "no clear fix named"
 project lib 2.11.2 '{"ghsa_id": "GHSA-aaaa-bbbb-0001", "severity": null, "vulnerabilities": []}'
 try --check; expect "one that names nothing" 1 "unrated advisory"
 project lib 2.11.2 "$(advisory 0001 All '2.9.6, 2.12.0')"
 try --check; expect "one fixed in an older version and a newer" 1 "GHSA"
+for fixed in '1.9.6, 3' '1.9.6 and 3.x' '1.9.6, lib-2.12.0' '2.11.1-2.12.0'; do
+  project lib 2.11.2 "$(advisory 0001 All "$fixed")"
+  try --check; expect "one whose fix is partly unreadable: $fixed" 1 "no clear fix named"
+done
 project lib 2.11.2 "$(advisory 0001 All 9.9 | sed 's/null/"2026-01-01"/')"
 try --check; expect "a withdrawn one" 0 '!GHSA'
 project lib 2.11.2; list "$(advisory 0009 All 9.9)" > "$WEB/some-lib.2.json"
@@ -149,8 +153,19 @@ try --check; expect "a package that isn't on GitHub" 2 "isn't on GitHub"
 echo '{"pins": []}' > Package.resolved
 try --check; expect "no packages at all" 2 "no lockfile"
 
+# One project that can't be read doesn't hide the others, or its own advisories.
+pin Package.resolved bad@1.0 lib@2.11.2 worse@1.0
+project bad 1.0; rm "$WEB/some-bad.json"
+project lib 2.11.2 "$(advisory 0001 All 2.12.0)"
+project worse 1.0 "$(advisory 0002 All 1.1)"; rm "$WEB/some-worse.tags"
+try --check; expect "the other projects are still checked" 2 "check some/bad" 0001 0002 "check some/worse"
+
 # Filing. `expect` reads what gh was asked to do.
 file() { rm -f "$WEB/filed"; try "$1"; output="$output $(cat "$WEB/filed" 2>/dev/null || true)"; }
+echo '[]' > "$WEB/issues.json"
+file --file-advisories; expect "and still filed" 2 "(GHSA-aaaa-bbbb-0001)" "(GHSA-aaaa-bbbb-0002)"
+project lib "2.11.2 2.12.0"
+file --file-versions; expect "versions too, saying what is missing" 2 "2.12.0 is out" "some/worse: couldn't be checked"
 pin Package.resolved lib@2.11.2
 project lib "2.11.2 2.12.0" "$(advisory 0001 All 2.12.0)" "$(advisory 0002 All null)"
 echo '[{"number": 7, "title": "lib 2.11.1 has a high security advisory (GHSA-aaaa-bbbb-0001)"}]' > "$WEB/issues.json"
@@ -162,7 +177,7 @@ file --file-versions; expect "the versions issue is refreshed" 0 "issue edit 7" 
 echo '[]' > "$WEB/issues.json"
 file --file-versions; expect "or filed" 0 "issue create" "--label dependency-update --milestone 0.9"
 project lib 2.11.2
-file --file-versions; expect "or not needed" 0 "current" '!issue create'
+file --file-versions; expect "or not needed" 0 "Nothing newer" '!issue create'
 rm "$WEB/issues.json"; project lib 2.11.2 "$(advisory 0001 All null)"
 file --file-advisories; expect "nothing is filed if the issues can't be read" 2 '!issue create'
 
