@@ -163,16 +163,28 @@ try --check; expect "the other projects are still checked" 2 "check some/bad" 00
 # Filing. `expect` reads what gh was asked to do.
 file() { rm -f "$WEB/filed"; try "$1"; output="$output $(cat "$WEB/filed" 2>/dev/null || true)"; }
 echo '[]' > "$WEB/issues.json"
-file --file-advisories; expect "and still filed" 2 "(GHSA-aaaa-bbbb-0001)" "(GHSA-aaaa-bbbb-0002)"
+file --file-advisories; expect "and still filed" 2 "(GHSA-aaaa-bbbb-0001, fixed in 2.12.0)" "(GHSA-aaaa-bbbb-0002, fixed in 1.1)"
 project lib "2.11.2 2.12.0"
 file --file-versions; expect "versions too, saying what is missing" 2 "2.12.0 is out" "some/worse: couldn't be checked"
 pin Package.resolved lib@2.11.2
 project lib "2.11.2 2.12.0" "$(advisory 0001 All 2.12.0)" "$(advisory 0002 All null)"
-echo '[{"number": 7, "title": "lib 2.11.1 has a high security advisory (GHSA-aaaa-bbbb-0001)"}]' > "$WEB/issues.json"
+# filed <state> <fix>: issue 7 is for the first advisory.
+filed() {
+  echo "[{\"number\": 7, \"state\": \"$1\",
+    \"title\": \"lib 2.11.1 has a high security advisory (GHSA-aaaa-bbbb-0001, $2)\"}]" > "$WEB/issues.json"
+}
+filed CLOSED "fixed in 2.12.0"
 file --file-advisories
 expect "an advisory is filed once, in the earliest milestone" 0 "0001 is filed already" \
-  "issue create --title lib 2.11.2 has a high security advisory (GHSA-aaaa-bbbb-0002)" \
+  "issue create --title lib 2.11.2 has a high security advisory (GHSA-aaaa-bbbb-0002, no clear fix named)" \
   "--label dependency-advisory --milestone 0.9"
+for fix in "fixed in 2.11.2" "fixed in 2.12" "no clear fix named"; do
+  filed CLOSED "$fix"; file --file-advisories
+  expect "and again when its fix changes from '$fix'" 0 "bbbb-0001, fixed in 2.12.0)" '!0001 is filed already' '!issue edit'
+done
+filed OPEN "fixed in 2.11.2"; file --file-advisories
+expect "but an open issue is updated instead" 0 "issue edit 7 --title lib 2.11.2" "bbbb-0001, fixed in 2.12.0)" \
+  '!issue create --title lib 2.11.2 has a high security advisory (GHSA-aaaa-bbbb-0001'
 file --file-versions; expect "the versions issue is refreshed" 0 "issue edit 7" "2.12.0 is out" '!issue create'
 echo '[]' > "$WEB/issues.json"
 file --file-versions; expect "or filed" 0 "issue create" "--label dependency-update --milestone 0.9"

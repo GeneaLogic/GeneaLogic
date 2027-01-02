@@ -4915,14 +4915,15 @@ been two slices.
   1 of swift-crypto's 5 advisories and 3 of Sparkle's 9, and none of the three that covered 3.15.1.
   They are on as a second source. **Why not Dependabot:** by default it updates only what a manifest
   names, so the app's swift-crypto would stay behind. **The invariants:** the three lockfiles agree
-  on every package they share (`DependencyPinsTests`), or we test one version and ship another; and a
-  check that can't read a project fails, never "nothing found". **An advisory counts unless our version is at or
-  above every version it names as fixed**, because the affected ranges are free text; a fix it
-  can't fully read counts too, and one unreadable project doesn't hide the others (both from
-  `/code-review`). Closing its issue dismisses it for good. swift-asn1 is at 1.8.1 and SQLite at 3.55.0. **Gotchas:** xcodebuild
-  has no "update", and deleting the app's lockfile isn't enough: the build folder remembers the old
-  versions, so `--update` resolves in a new one. The `swift:6.3` image has no Python, so the
-  script's test runs in CI's macOS job.
+  on every package they share (`DependencyPinsTests`), or we test one version and ship another; and
+  a check that can't read a project fails, never "nothing found". **An advisory counts unless our
+  version is at or above every version it names as fixed**, because the affected ranges are free
+  text; a fix it can't fully read counts too, and one unreadable project doesn't hide the others
+  (both from `/code-review`). Closing its issue dismisses it until the version that fixes it
+  changes, since a first fix can be incomplete. swift-asn1 is at 1.8.1 and SQLite at 3.55.0.
+  **Gotchas:** xcodebuild has no "update", and deleting the app's lockfile isn't enough: the build
+  folder remembers the old versions, so `--update` resolves in a new one. The `swift:6.3` image has
+  no Python, so the script's test runs in CI's macOS job.
 
 ## Carryovers and parked work
 

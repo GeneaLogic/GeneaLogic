@@ -204,32 +204,41 @@ def issues(label, description, state):
     # `--force` makes this succeed when the label is there already.
     run("gh", "label", "create", label, "--color", "ededed", "--description", description, "--force")
     return json.loads(run("gh", "issue", "list", "--label", label, "--state", state,
-                          "--limit", "1000", "--json", "number,title"))
+                          "--limit", "1000", "--json", "number,title,state"))
 
 
 def file_advisories():
-    """One issue for each, once. Closing it says the advisory doesn't affect us.
+    """One issue for each, once. Closing it says the advisory is dealt with.
+
+    It is filed again if the fix it names changes, since a first fix can turn out incomplete.
+    An issue that is still open is updated instead. The title carries the ID and the fix.
 
     Only an issue with our label counts as filed, since anyone can open one but not label it.
     """
-    filed = " ".join(i["title"] for i in issues(
-        ADVISORY_LABEL, "A dependency has a security advisory", "all"))
+    filed = issues(ADVISORY_LABEL, "A dependency has a security advisory", "all")
 
     def file(repository, ours):
         for advisory in advisories(repository, ours):
-            if advisory["id"] in filed:
+            key = f"({advisory['id']}, {describe_fix(advisory)})"
+            if any(key in issue["title"] for issue in filed):
                 print(f"{advisory['id']} is filed already.")
                 continue
             name = repository.split("/")[1]
-            file_issue(
-                f"{name} {ours} has a {advisory['severity']} security advisory ({advisory['id']})",
+            title = f"{name} {ours} has a {advisory['severity']} security advisory {key}"
+            body = (
                 f"[{advisory['id']}]({advisory['url']}) may cover **{name} {ours}**, the version we "
                 f"use: {describe_fix(advisory)}.\n\n"
                 "If it affects us, run `scripts/dependencies.sh --update` on a Mac. A new major "
                 "version needs the manifests changed first. If it doesn't, close this and say why: "
-                "it won't be filed again.\n\n"
-                "_Filed automatically by the Dependencies workflow._",
-                ADVISORY_LABEL)
+                "it is filed again only if the version that fixes it changes.\n\n"
+                "_Filed automatically by the Dependencies workflow._")
+            still_open = [issue["number"] for issue in filed
+                          if advisory["id"] in issue["title"] and issue["state"] == "OPEN"]
+            if still_open:
+                run("gh", "issue", "edit", str(still_open[0]), "--title", title, "--body", body)
+                print(f"Updated issue {still_open[0]}: {advisory['id']} names a different fix.")
+            else:
+                file_issue(title, body, ADVISORY_LABEL)
 
     return 2 if each_project(file) else 0
 

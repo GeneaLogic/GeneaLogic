@@ -44,7 +44,9 @@ that was missed:
    3.55.0) joins this slice,** as its own commit. It has a script already, and needs the same test
    runs as swift-asn1. *The alternative:* a slice of its own.
 
-Agreed 2027-01-02: all five, as recommended.
+Agreed 2027-01-02: all five, as recommended. *Changed the same day, after `/code-review`:* an
+advisory is filed again if the version that fixes it changes, because a first fix can turn out
+incomplete.
 
 ## Details
 
