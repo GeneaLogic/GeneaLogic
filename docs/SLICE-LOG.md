@@ -4908,6 +4908,21 @@ been two slices.
   Settings window's own title, which measures 6.3:1. Xcode 26.5's compiler, CI's, crashes on a method
   passed straight to `Binding(set:)`, where 27.3's doesn't. Found on the way: #152, a race in a quit test.
 
+- **106 — A dependency's advisories reach us** (scripts, CI, one engine test; no format change;
+  #145, #36). `scripts/dependencies.sh` checks every pinned Swift package against its own project's
+  tags and advisories, and `dependencies.yml` files what it finds: an issue for each advisory,
+  daily, and one for newer versions, monthly. **Why not GitHub's alerts alone:** their database had
+  1 of swift-crypto's 5 advisories and 3 of Sparkle's 9, and none of the three that covered 3.15.1.
+  They are on as a second source. **Why not Dependabot:** by default it updates only what a manifest
+  names, so the app's swift-crypto would stay behind. **The invariants:** the three lockfiles agree
+  on every package they share (`DependencyPinsTests`), or we test one version and ship another; and a
+  check that can't read a project fails, never "nothing found". **An advisory counts unless our version is at or
+  above every version it names as fixed**, because the affected ranges are free text. Closing its
+  issue dismisses it for good. swift-asn1 is at 1.8.1 and SQLite at 3.55.0. **Gotchas:** xcodebuild
+  has no "update", and deleting the app's lockfile isn't enough: the build folder remembers the old
+  versions, so `--update` resolves in a new one. The `swift:6.3` image has no Python, so the
+  script's test runs in CI's macOS job.
+
 ## Carryovers and parked work
 
 *(Verbatim from the pre-split CLAUDE.md. ROADMAP's "Immediate next step" is the
